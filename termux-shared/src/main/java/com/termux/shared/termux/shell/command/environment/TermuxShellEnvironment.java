@@ -88,6 +88,9 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
             } else {
                 // Termux binaries on Android 7+ rely on DT_RUNPATH, so LD_LIBRARY_PATH should be unset by default
                 environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
+                String apiBin = TermuxConstants.TERMUX_FILES_DIR_PATH + "/api/bin";
+                if (new java.io.File(apiBin, "termux-api").canExecute())
+                    environment.put(ENV_PATH, apiBin + ":" + TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
                 environment.remove(ENV_LD_LIBRARY_PATH);
             }
         }

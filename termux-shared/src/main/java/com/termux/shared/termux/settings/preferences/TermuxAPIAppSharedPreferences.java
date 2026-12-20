@@ -25,6 +25,11 @@ public class TermuxAPIAppSharedPreferences extends AppSharedPreferences {
                 TermuxConstants.TERMUX_API_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION));
     }
 
+    /** The embedded receiver uses the host's private storage and process-wide logger. */
+    public static TermuxAPIAppSharedPreferences forEmbeddedApi(@NonNull Context context) {
+        return new TermuxAPIAppSharedPreferences(context.getApplicationContext());
+    }
+
     /**
      * Get {@link TermuxAPIAppSharedPreferences}.
      *

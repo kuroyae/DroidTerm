@@ -38,13 +38,14 @@ android {
 
         implementation project(":terminal-view")
         implementation project(":termux-shared")
+        implementation project(":termux-api")
     }
 
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 118
-        versionName "0.118.0"
+        versionCode 1001
+        versionName "0.118.1+droidterm.1"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
@@ -240,4 +241,29 @@ afterEvaluate {
     android.applicationVariants.all { variant ->
         variant.javaCompileProvider.get().dependsOn(downloadBootstraps)
     }
+}
+
+// Build the command-line transport for each supported ABI with the app's pinned NDK.
+def apiClient = project(':termux-api').file('client')
+def apiAssets = layout.buildDirectory.dir('generated/apiAssets')
+android.sourceSets.main.assets.srcDir(apiAssets)
+android.sourceSets.main.assets.srcDir(project(':termux-api').file('client/assets'))
+['arm64-v8a': 'aarch64', 'armeabi-v7a': 'armv7a', 'x86': 'i686', 'x86_64': 'x86_64'].each { abi, arch ->
+    def helper = apiAssets.get().file("api/$abi/termux-api").asFile
+    def compileClient = tasks.register("compileApiClient_$arch", Exec) {
+        workingDir apiClient
+        inputs.files(fileTree(apiClient) { include '*.c', '*.h' })
+        inputs.property('ndkVersion', android.ndkVersion)
+        outputs.file(helper)
+        doFirst {
+            helper.parentFile.mkdirs()
+            def host = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+            def os = host.contains('mac') ? 'darwin' : host.contains('windows') ? 'windows' : 'linux'
+            def clang = new File(android.ndkDirectory, "toolchains/llvm/prebuilt/${os}-x86_64/bin/clang" + (os == 'windows' ? '.exe' : ''))
+            def target = arch == 'armv7a' ? 'armv7a-linux-androideabi24' : "${arch}-linux-android24"
+            commandLine clang, "--target=$target", '-Os', '-fPIE', '-pie', '-Wl,-z,max-page-size=16384',
+                'termux-api.c', 'termux-api-broadcast.c', '-o', helper
+        }
+    }
+    tasks.named('preBuild').configure { dependsOn compileClient }
 }

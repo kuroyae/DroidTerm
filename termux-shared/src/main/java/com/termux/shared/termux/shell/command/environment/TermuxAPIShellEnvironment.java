@@ -27,6 +27,11 @@ public class TermuxAPIShellEnvironment {
     /** Get shell environment for Termux:API app. */
     @Nullable
     public static HashMap<String, String> getEnvironment(@NonNull Context currentPackageContext) {
+        if (new java.io.File(TermuxConstants.TERMUX_FILES_DIR_PATH, "api/bin/termux-api").canExecute()) {
+            HashMap<String, String> bundled = new HashMap<>();
+            bundled.put(ENV_TERMUX_API_APP__VERSION_NAME, "0.54.1");
+            return bundled;
+        }
         if (TermuxUtils.isTermuxAPIAppInstalled(currentPackageContext) != null) return null;
 
         String packageName = TermuxConstants.TERMUX_API_PACKAGE_NAME;
