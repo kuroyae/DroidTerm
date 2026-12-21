@@ -1,0 +1,74 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/background_title"
+            android:textAppearance="?android:attr/textAppearanceLarge" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginVertical="16dp"
+            android:background="@android:color/black"
+            android:importantForAccessibility="noHideDescendants">
+
+            <com.termux.app.terminal.TerminalBackgroundView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:fontFamily="monospace"
+                android:text="$ echo DroidTerm\nDroidTerm\n$ ▊"
+                android:textColor="@android:color/white" />
+        </FrameLayout>
+
+        <Button
+            android:id="@+id/background_choose"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/background_choose" />
+
+        <TextView
+            android:id="@+id/background_dim_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:labelFor="@+id/background_dim" />
+
+        <SeekBar
+            android:id="@id/background_dim"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/background_blur_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@+id/background_blur" />
+
+        <SeekBar
+            android:id="@id/background_blur"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:max="30" />
+
+        <Button
+            android:id="@+id/background_remove"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/background_remove" />
+    </LinearLayout>
+</ScrollView>

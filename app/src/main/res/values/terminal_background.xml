@@ -1,0 +1,11 @@
+<resources>
+    <string name="background_title">Background image</string>
+    <string name="background_summary">Choose an image and adjust darkness and blur</string>
+    <string name="background_choose">Choose image</string>
+    <string name="background_remove">Remove image</string>
+    <string name="background_dim">Darkness · %1$d%%</string>
+    <string name="background_blur">Blur · %1$d dp</string>
+    <string name="background_error">Could not load this image. Try another image.</string>
+    <string name="background_no_picker">No image picker available</string>
+    <string name="background_remove_error">Could not remove the background image</string>
+</resources>

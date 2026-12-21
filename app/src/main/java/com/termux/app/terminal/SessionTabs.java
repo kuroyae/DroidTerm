@@ -30,6 +30,7 @@ public final class SessionTabs {
     private final TermuxActivity activity;
     private final TermuxTerminalSessionActivityClient client;
     private final View bar;
+    private final TerminalBackgroundView wallpaper;
     private final SessionTabScrollView scroll;
     private final LinearLayout strip;
     private final ImageButton add, hide;
@@ -51,6 +52,8 @@ public final class SessionTabs {
         hide.setOnClickListener(v -> setOpen(false));
         SessionTabHost host = activity.findViewById(R.id.session_tab_host);
         host.attach(this);
+        wallpaper = activity.findViewById(R.id.terminal_wallpaper);
+        wallpaper.useAsWallpaper(this::refresh);
         hide.setOnLongClickListener(v -> {
             activity.openSettings();
             return true;
@@ -157,7 +160,8 @@ public final class SessionTabs {
         ink = dark ? 0xfffafaff : 0xff15171c;
         accent = dark ? 0xffbba2ff : 0xff6346c8;
         surface = dark ? 0xff181a24 : 0xffe5e7ef;
-        bar.setBackgroundColor(surface);
+        bar.setBackgroundColor(wallpaper.getDrawable() == null ? surface :
+            ColorUtils.setAlphaComponent(surface, 68));
         add.setColorFilter(ink);
         hide.setColorFilter(ink);
         bar.setVisibility(View.VISIBLE);
@@ -244,7 +248,8 @@ public final class SessionTabs {
         label.setSelected(true);
         int position = state.order.indexOf(s.mHandle);
         boolean divider = position + 1 < state.order.size() && !state.order.get(position + 1).equals(selected);
-        ((SessionTabView) tab).style(terminalColor, ColorUtils.setAlphaComponent(ink, 56), divider);
+        int fill = wallpaper.getDrawable() == null ? terminalColor : ColorUtils.setAlphaComponent(accent, 60);
+        ((SessionTabView) tab).style(fill, ColorUtils.setAlphaComponent(ink, 56), divider);
         String description = activity.getString(R.string.tab_description, index, name);
         if (pinned) description += ", " + activity.getString(R.string.tab_pinned);
         if (unread) description += ", " + activity.getString(R.string.tab_unread);

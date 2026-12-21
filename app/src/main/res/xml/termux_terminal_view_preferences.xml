@@ -4,6 +4,11 @@
         app:key="view"
         app:title="@string/termux_terminal_view_view_header">
 
+        <Preference
+            app:title="@string/background_title"
+            app:summary="@string/background_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.BackgroundFragment" />
+
         <SwitchPreferenceCompat
             app:key="terminal_margin_adjustment"
             app:summaryOff="@string/termux_terminal_view_terminal_margin_adjustment_off"
