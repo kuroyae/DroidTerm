@@ -1,6 +1,6 @@
 # DroidTerm
 
-DroidTerm is an Android terminal and Linux environment based on [Termux](https://github.com/termux/termux-app). It includes a compact session tab bar and bundles [Termux:API](termux-api) with its command-line tools.
+DroidTerm is an Android terminal and Linux environment based on [Termux](https://github.com/termux/termux-app). It supports session tabs and [custom wallpapers](#terminal-background) and bundles [Termux:API](termux-api) with its command-line tools.
 
 ## Session tabs
 
@@ -22,9 +22,18 @@ With hardware shortcuts enabled, use **Ctrl+Alt+Right** to show tabs, **Ctrl+Alt
 
 ## Terminal background
 
-Hold the up arrow on the tab bar and open **Termux → Terminal View → Background image**. Choose an image and use the preview to adjust darkness and blur. Changes apply to all sessions. The image spans the tab bar and terminal. Opening the keyboard or hiding tabs leaves the image in place. The extra keys toolbar blurs the part of the image beneath it and uses the terminal background color when no image is selected. Explicit background colors from terminal programs remain visible.
+Hold the up arrow on the tab bar to open Settings, then go to **Termux → Terminal View → Background image**. Tap **Choose image** and use the live preview to adjust two sliders.
 
-DroidTerm keeps a private copy up to 2048 pixels on the longest side. **Remove image** deletes that copy and restores the terminal color. Your original image stays in place.
+- **Darkness** ranges from 0% to 100% and starts at 60%. Increase it if bright parts of the image make text hard to read.
+- **Blur** ranges from 0 to 30 dp. Leave it at 0 for a sharp wallpaper.
+
+All sessions share the same wallpaper. It stays fixed behind the terminal and tab bar when you open the keyboard or hide the tabs. Programs that set their own background colors still draw over the image.
+
+### Extra keys
+
+The row with **CTRL**, **ALT**, and the arrow keys shows a blurred strip of the wallpaper beneath it. To keep the labels readable, the toolbar uses at least 14 dp of blur and 45% darkness, even when the terminal sliders are lower. Without a wallpaper, the toolbar follows the terminal background color.
+
+Tap **Remove image** in the background settings to restore the plain terminal color. DroidTerm deletes its private copy (up to 2048 pixels on the longest side) and leaves the original untouched.
 
 ## Install or update
 
