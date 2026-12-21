@@ -22,7 +22,7 @@ With hardware shortcuts enabled, use **Ctrl+Alt+Right** to show tabs, **Ctrl+Alt
 
 ## Terminal background
 
-Hold the up arrow on the tab bar and open **Termux → Terminal View → Background image**. Choose an image and use the preview to adjust darkness and blur. Changes apply to all sessions. The image spans the tab bar and terminal. Opening the keyboard or hiding tabs leaves the image in place. Explicit background colors from terminal programs remain visible.
+Hold the up arrow on the tab bar and open **Termux → Terminal View → Background image**. Choose an image and use the preview to adjust darkness and blur. Changes apply to all sessions. The image spans the tab bar and terminal. Opening the keyboard or hiding tabs leaves the image in place. The extra keys toolbar blurs the part of the image beneath it and uses the terminal background color when no image is selected. Explicit background colors from terminal programs remain visible.
 
 DroidTerm keeps a private copy up to 2048 pixels on the longest side. **Remove image** deletes that copy and restores the terminal color. Your original image stays in place.
 

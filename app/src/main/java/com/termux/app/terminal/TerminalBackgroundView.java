@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.PorterDuff;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
@@ -26,6 +27,33 @@ public final class TerminalBackgroundView extends ImageView
     private final Runnable reload = this::load;
     private volatile int generation;
     private Runnable wallpaperChanged;
+    private TerminalBackgroundView wallpaper;
+    private final Matrix toolbarMatrix = new Matrix();
+
+    public void useBehindToolbar(TerminalBackgroundView wallpaper) {
+        this.wallpaper = wallpaper;
+        setScaleType(ScaleType.MATRIX);
+        // Let the terminal palette show through even without a wallpaper.
+        setBackgroundColor(0x73000000);
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        alignToolbar();
+    }
+
+    private void alignToolbar() {
+        if (wallpaper == null || getDrawable() == null || wallpaper.getHeight() == 0) return;
+        // Match ImageView.CENTER_CROP in the full wallpaper, then sample only the strip
+        // at the toolbar's current position. Legacy blur may use a smaller bitmap.
+        int width = getDrawable().getIntrinsicWidth(), height = getDrawable().getIntrinsicHeight();
+        if (width <= 0 || height <= 0) return;
+        float scale = Math.max(wallpaper.getWidth() / (float) width, wallpaper.getHeight() / (float) height);
+        toolbarMatrix.setScale(scale, scale);
+        toolbarMatrix.postTranslate(Math.round((wallpaper.getWidth() - width * scale) / 2f),
+            Math.round((wallpaper.getHeight() - height * scale) / 2f) - getTop());
+        setImageMatrix(toolbarMatrix);
+    }
 
     void useAsWallpaper(Runnable onImageChanged) {
         wallpaperChanged = onImageChanged;
@@ -48,6 +76,7 @@ public final class TerminalBackgroundView extends ImageView
         boolean hadImage = getDrawable() != null;
         if (image == null) setImageDrawable(null);
         else setImageBitmap(image);
+        alignToolbar();
         if (wallpaperChanged != null && hadImage != (image != null)) wallpaperChanged.run();
     }
 
@@ -78,6 +107,7 @@ public final class TerminalBackgroundView extends ImageView
     @Override public void onSharedPreferenceChanged(SharedPreferences settings, String key) {
         if (key == null || TerminalBackground.DIM.equals(key)) {
             int dim = prefs.getInt(TerminalBackground.DIM, TerminalBackground.DEFAULT_DIM);
+            if (wallpaper != null) dim = Math.max(dim, 45);
             setColorFilter(Color.argb(Math.round(dim * 2.55f), 0, 0, 0), PorterDuff.Mode.SRC_ATOP);
         }
         if (Build.VERSION.SDK_INT >= 31 && (key == null || TerminalBackground.BLUR.equals(key))) {
@@ -95,7 +125,9 @@ public final class TerminalBackgroundView extends ImageView
     }
 
     private float radiusPixels() {
-        return prefs.getInt(TerminalBackground.BLUR, 0) * getResources().getDisplayMetrics().density;
+        int radius = prefs.getInt(TerminalBackground.BLUR, 0);
+        if (wallpaper != null) radius = Math.max(radius, 14);
+        return radius * getResources().getDisplayMetrics().density;
     }
 
     private void load() {

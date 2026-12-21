@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 import android.net.Uri;
 import android.os.Looper;
 import android.widget.ImageView;
+import android.widget.RelativeLayout;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -54,6 +55,50 @@ public class TerminalBackgroundTest {
         assertEquals(80, BitmapFactory.decodeFile(path).getHeight());
         replace(null);
         assertFalse(TerminalBackground.image(context).exists());
+    }
+
+    @Test @Config(sdk = 33)
+    public void toolbarFollowsWallpaperAsKeyboardMovesAndToolbarHides() throws Exception {
+        RelativeLayout root = new RelativeLayout(context);
+        TerminalBackgroundView wallpaper = new TerminalBackgroundView(context, null);
+        TerminalBackgroundView strip = new TerminalBackgroundView(context, null);
+        wallpaper.useAsWallpaper(() -> {});
+        strip.useBehindToolbar(wallpaper);
+        View keys = new View(context);
+        keys.setId(View.generateViewId());
+        RelativeLayout.LayoutParams row = new RelativeLayout.LayoutParams(-1, 60);
+        row.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        RelativeLayout.LayoutParams behind = new RelativeLayout.LayoutParams(-1, 0);
+        behind.addRule(RelativeLayout.ALIGN_TOP, keys.getId());
+        behind.addRule(RelativeLayout.ALIGN_BOTTOM, keys.getId());
+        root.addView(wallpaper, new RelativeLayout.LayoutParams(-1, -1));
+        root.addView(strip, behind);
+        root.addView(keys, row);
+        wallpaper.onAttachedToWindow();
+        strip.onAttachedToWindow();
+        try {
+            importImage(640, 360);
+            flushUpdates();
+            assertNotNull(strip.getDrawable());
+            for (int height : new int[] { 400, 240, 400, 0 }) {
+                if (height == 0) keys.setVisibility(View.GONE);
+                root.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(Math.max(200, height), View.MeasureSpec.EXACTLY));
+                root.layout(0, 0, 300, Math.max(200, height));
+                assertEquals(height == 0 ? 0 : 60, strip.getHeight());
+                if (height == 0) break;
+                assertEquals(height - 60, strip.getTop());
+                Matrix expected = new Matrix(wallpaper.getImageMatrix());
+                expected.postTranslate(0, -strip.getTop());
+                assertEquals(expected, strip.getImageMatrix());
+            }
+            replace(null);
+            flushUpdates();
+            assertNull(strip.getDrawable());
+        } finally {
+            strip.onDetachedFromWindow();
+            wallpaper.onDetachedFromWindow();
+        }
     }
 
     @Test @Config(sdk = 33)
