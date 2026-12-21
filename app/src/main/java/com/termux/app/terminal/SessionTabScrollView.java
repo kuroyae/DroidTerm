@@ -14,6 +14,11 @@ public final class SessionTabScrollView extends HorizontalScrollView {
         super(context, attrs);
     }
 
+    @Override protected void onScrollChanged(int l, int t, int oldL, int oldT) {
+        super.onScrollChanged(l, t, oldL, oldT);
+        if (getParent() instanceof SessionTabBar) ((SessionTabBar) getParent()).invalidate();
+    }
+
     void setSwipeListener(GestureDetector.SimpleOnGestureListener listener) {
         detector = new GestureDetector(getContext(), listener);
         detector.setIsLongpressEnabled(false);

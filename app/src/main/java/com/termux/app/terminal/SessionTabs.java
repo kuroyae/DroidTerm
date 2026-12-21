@@ -1,5 +1,9 @@
 package com.termux.app.terminal;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.GestureDetector;
@@ -29,7 +33,7 @@ public final class SessionTabs {
     private static final String PINNED = "tabs.pinned", UNREAD = "tabs.unread";
     private final TermuxActivity activity;
     private final TermuxTerminalSessionActivityClient client;
-    private final View bar;
+    private final SessionTabBar bar;
     private final TerminalBackgroundView wallpaper;
     private final SessionTabScrollView scroll;
     private final LinearLayout strip;
@@ -144,9 +148,10 @@ public final class SessionTabs {
         // Release listeners referencing closed sessions even while the strip is hidden.
         if (tabs.keySet().retainAll(ids)) {
             for (int i = strip.getChildCount() - 1; i >= 0; i--) {
-                if (!tabs.containsValue(strip.getChildAt(i))) strip.removeViewAt(i);
+                if (!tabs.containsValue(strip.getChildAt(i))) removeTab(strip.getChildAt(i));
             }
         }
+        if (ids.isEmpty() || !open) bar.clearSelection();
         if (ids.isEmpty()) {
             bar.setVisibility(View.GONE);
             return;
@@ -160,8 +165,6 @@ public final class SessionTabs {
         ink = dark ? 0xfffafaff : 0xff15171c;
         accent = dark ? 0xffbba2ff : 0xff6346c8;
         surface = dark ? 0xff181a24 : 0xffe5e7ef;
-        bar.setBackgroundColor(wallpaper.getDrawable() == null ? surface :
-            ColorUtils.setAlphaComponent(surface, 68));
         add.setColorFilter(ink);
         hide.setColorFilter(ink);
         bar.setVisibility(View.VISIBLE);
@@ -172,6 +175,12 @@ public final class SessionTabs {
             if (tab == null) {
                 tab = createTab(session);
                 tabs.put(id, tab);
+                if (bar.canAnimateTabs()) {
+                    tab.setAlpha(0f);
+                    tab.setTranslationY(dp(5));
+                    tab.animate().alpha(1f).translationY(0f).setDuration(165)
+                        .setInterpolator(SessionTabBar.EASE).start();
+                }
             }
             if (strip.getChildAt(i) != tab) {
                 strip.removeView(tab);
@@ -180,6 +189,9 @@ public final class SessionTabs {
             }
             bind(tab, session);
         }
+        boolean transparent = wallpaper.getDrawable() != null;
+        bar.select(scroll, tabs.get(selected), transparent ? ColorUtils.setAlphaComponent(surface, 105) : surface,
+            transparent ? Color.TRANSPARENT : terminalColor);
         sizeTabs();
         if (reveal) revealSelected();
     }
@@ -209,8 +221,32 @@ public final class SessionTabs {
         });
     }
 
+    private void removeTab(View tab) {
+        if (open && bar.canAnimateTabs() && tab.isLaidOut() && strip.getChildCount() > 1) {
+            tab.animate().cancel();
+            strip.startViewTransition(tab);
+            strip.removeView(tab);
+            ObjectAnimator fade = ObjectAnimator.ofFloat(tab, View.ALPHA, 0f);
+            fade.setDuration(95);
+            fade.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    strip.endViewTransition(tab);
+                }
+            });
+            fade.start();
+        } else {
+            strip.removeView(tab);
+        }
+    }
+
     private View createTab(TerminalSession session) {
         View tab = activity.getLayoutInflater().inflate(R.layout.item_session_tab, strip, false);
+        tab.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (oldR <= oldL || oldL == l || !bar.canAnimateTabs()) return;
+            v.setTranslationX(v.getTranslationX() + oldL - l);
+            v.animate().translationX(0f).setDuration(SessionTabBar.MOVE_MS)
+                .setInterpolator(SessionTabBar.EASE).start();
+        });
         tab.setOnClickListener(v -> client.setCurrentSession(session));
         tab.findViewById(R.id.tab_close_button).setOnClickListener(v -> close(session));
         tab.setOnLongClickListener(v -> showMenu(v, session));
@@ -237,7 +273,10 @@ public final class SessionTabs {
         label.setTypeface(android.graphics.Typeface.DEFAULT, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         label.setTextSize(active ? 13 : 12);
         label.setTextColor(active ? ink : ColorUtils.blendARGB(surface, ink, 0.69f));
-        tab.setPadding(dp(11), 0, active ? dp(7) : 0, 0);
+        // Reserve the flare outside the content. The close target includes its own inset.
+        int position = state.order.indexOf(s.mHandle);
+        int inset = active && position > 0 ? SessionTabView.FLARE_DP : 0;
+        tab.setPadding(dp(12 + inset), 0, active ? dp(12) : 0, 0);
         close.setEnabled(s.getPid() != 0);
         close.setColorFilter(ColorUtils.blendARGB(active ? terminalColor : surface, ink, 0.70f));
         close.setContentDescription(activity.getString(R.string.tab_close_named, name));
@@ -246,10 +285,8 @@ public final class SessionTabs {
         dot.setAlpha(unread || exited ? 1f : 0.68f);
         tab.setSelected(active);
         label.setSelected(true);
-        int position = state.order.indexOf(s.mHandle);
         boolean divider = position + 1 < state.order.size() && !state.order.get(position + 1).equals(selected);
-        int fill = wallpaper.getDrawable() == null ? terminalColor : ColorUtils.setAlphaComponent(accent, 60);
-        ((SessionTabView) tab).style(fill, ColorUtils.setAlphaComponent(ink, 56), divider);
+        ((SessionTabView) tab).style(ColorUtils.setAlphaComponent(ink, 42), divider);
         String description = activity.getString(R.string.tab_description, index, name);
         if (pinned) description += ", " + activity.getString(R.string.tab_pinned);
         if (unread) description += ", " + activity.getString(R.string.tab_unread);

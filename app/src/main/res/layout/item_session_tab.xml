@@ -2,7 +2,6 @@
     android:layout_width="wrap_content"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:paddingLeft="11dp"
     android:gravity="center_vertical"
     android:focusable="true">
 
@@ -10,7 +9,6 @@
         android:id="@+id/tab_prompt"
         android:layout_width="17dp"
         android:layout_height="17dp"
-        android:layout_marginStart="9dp"
         android:layout_marginEnd="10dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_tab_prompt" />
