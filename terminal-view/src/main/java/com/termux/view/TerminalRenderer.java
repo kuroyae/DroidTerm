@@ -58,6 +58,8 @@ public final class TerminalRenderer {
     private final float mBitmapCursorUnderlineHeight;
     private final float mBitmapCursorBarWidth;
 
+    final RectF cursorBounds = new RectF();
+
     private final float[] asciiMeasures = new float[127];
 
     public TerminalRenderer(int textSize, Typeface typeface) {
@@ -86,6 +88,7 @@ public final class TerminalRenderer {
     /** Render the terminal to a canvas with at a specified row scroll, and an optional rectangular selection. */
     public final void render(TerminalEmulator mEmulator, Canvas canvas, int topRow,
                              int selectionY1, int selectionY2, int selectionX1, int selectionX2) {
+        cursorBounds.setEmpty();
         final boolean reverseVideo = mEmulator.isReverseVideo();
         final int endRow = topRow + mEmulator.mRows;
         final int columns = mEmulator.mColumns;
@@ -290,6 +293,15 @@ public final class TerminalRenderer {
         float left = startColumn * mFontWidth;
         float right = left + runWidthColumns * mFontWidth;
 
+        // Capture screen coordinates before applying any glyph width correction.
+        if (cursor != 0) {
+            float height = cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE
+                ? mFontLineSpacing / 4f : mFontLineSpacing;
+            float edge = cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR
+                ? left + (right - left) / 4f : right;
+            cursorBounds.set(left, y - height, edge, y);
+        }
+
         mes = mes / mFontWidth;
         boolean savedMatrix = false;
         if (Math.abs(mes - runWidthColumns) > 0.01) {
@@ -308,10 +320,8 @@ public final class TerminalRenderer {
 
         if (cursor != 0) {
             mTextPaint.setColor(cursor);
-            float cursorHeight = mFontLineSpacingAndAscent - mFontAscent;
-            if (cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) cursorHeight /= 4.f;
-            else if (cursorStyle == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR) right -= (((right - left) * 3) / 4.f);
-            canvas.drawRect(left, y - cursorHeight, right, y, mTextPaint);
+            float scale = savedMatrix ? mes / runWidthColumns : 1f;
+            canvas.drawRect(left, cursorBounds.top, cursorBounds.right * scale, y, mTextPaint);
         }
 
         if ((effect & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) {
@@ -394,12 +404,13 @@ public final class TerminalRenderer {
             final float left = cursorX * mFontWidth;
             final float right = left + mFontWidth;
             if (!cursorInsideSelection && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) {
-                canvas.drawRect(left, bottom - mBitmapCursorUnderlineHeight, right, bottom, mReusableBitmapOverlayPaint);
+                cursorBounds.set(left, bottom - mBitmapCursorUnderlineHeight, right, bottom);
             } else if (!cursorInsideSelection && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR) {
-                canvas.drawRect(left, top, left + mBitmapCursorBarWidth, bottom, mReusableBitmapOverlayPaint);
+                cursorBounds.set(left, top, left + mBitmapCursorBarWidth, bottom);
             } else {
-                canvas.drawRect(left, top, right, bottom, mReusableBitmapOverlayPaint);
+                cursorBounds.set(left, top, right, bottom);
             }
+            canvas.drawRect(cursorBounds, mReusableBitmapOverlayPaint);
         }
     }
 

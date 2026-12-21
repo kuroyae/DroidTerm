@@ -1,5 +1,6 @@
 package com.termux.view;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -7,6 +8,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Region;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
@@ -40,6 +45,7 @@ import androidx.annotation.RequiresApi;
 import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TextStyle;
 import com.termux.view.textselection.TextSelectionCursorController;
 
 /** View displaying and interacting with a {@link TerminalSession}. */
@@ -63,6 +69,10 @@ public final class TerminalView extends View {
     private TerminalCursorBlinkerRunnable mTerminalCursorBlinkerRunnable;
     private int mTerminalCursorBlinkerRate;
     private boolean mCursorInvisibleIgnoreOnce;
+    private final CursorTrail mTrail = new CursorTrail();
+    private final Path mTrailPath = new Path();
+    private final Paint mTrailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean mTrailAlternateScreen;
     public static final int TERMINAL_CURSOR_BLINK_RATE_MIN = 100;
     public static final int TERMINAL_CURSOR_BLINK_RATE_MAX = 2000;
 
@@ -983,6 +993,7 @@ public final class TerminalView extends View {
 
     /** Check if the terminal size in rows and columns should be updated. */
     public void updateSize() {
+        mTrail.reset();
         int viewWidth = getWidth();
         int viewHeight = getHeight();
         if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
@@ -1031,9 +1042,51 @@ public final class TerminalView extends View {
 
             mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3]);
 
+            drawCursorTrail(canvas);
+
             // render the text selection handles
             renderTextSelection();
         }
+    }
+
+    private void drawCursorTrail(Canvas canvas) {
+        boolean alternate = mEmulator.isAlternateBufferActive();
+        if (alternate != mTrailAlternateScreen) {
+            mTrailAlternateScreen = alternate;
+            mTrail.reset();
+        }
+        if (mTopRow != 0 || isSelectingText() || !mEmulator.isCursorEnabled()
+            || (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled())) {
+            mTrail.reset();
+            return;
+        }
+
+        RectF head = mRenderer.cursorBounds;
+        // A blink hides the trail without forgetting the last visible position.
+        if (head.isEmpty()) return;
+        float cx = head.centerX(), cy = head.centerY();
+        if (!mTrail.update(cx, cy, mEmulator.getCursorCol(), mEmulator.getCursorRow(), getDrawingTime())) return;
+
+        // Span the cursor perpendicular to the motion and taper towards the trailing point.
+        float dx = mTrail.x - cx, dy = mTrail.y - cy;
+        float length = (float) Math.hypot(dx, dy);
+        if (length < 0.5f) return;
+        float radius = (Math.abs(dy) * head.width() + Math.abs(dx) * head.height()) / (2f * length);
+        float ox = -dy * radius / length, oy = dx * radius / length;
+        mTrailPath.rewind();
+        mTrailPath.moveTo(cx + ox, cy + oy);
+        mTrailPath.lineTo(mTrail.x + ox * 0.22f, mTrail.y + oy * 0.22f);
+        mTrailPath.lineTo(mTrail.x - ox * 0.22f, mTrail.y - oy * 0.22f);
+        mTrailPath.lineTo(cx - ox, cy - oy);
+        mTrailPath.close();
+        mTrailPaint.setColor(mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR]);
+        mTrailPaint.setAlpha(Math.round(mTrailPaint.getAlpha() * 0.55f * mTrail.opacity));
+        canvas.save();
+        if (Build.VERSION.SDK_INT >= 26) canvas.clipOutRect(head);
+        else canvas.clipRect(head, Region.Op.DIFFERENCE);
+        canvas.drawPath(mTrailPath, mTrailPaint);
+        canvas.restore();
+        postInvalidateOnAnimation();
     }
 
     public TerminalSession getCurrentSession() {
@@ -1461,6 +1514,7 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        mTrail.reset();
         super.onDetachedFromWindow();
 
         if (mTextSelectionCursorController != null) {

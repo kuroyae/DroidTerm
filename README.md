@@ -26,6 +26,12 @@ You can also toggle the tabs, keyboard, and extra keys from the terminal menu. I
 
 With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions. Pinning a tab moves it on screen but leaves the shortcut order alone. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
 
+## Cursor trail
+
+When the cursor jumps at least two columns or two rows, a short trail in the cursor’s color fades behind it. Try typing a long command, then press **Ctrl+A** and **Ctrl+E** in Bash to jump between the start and end of the line.
+
+The trail works with block, bar, and underline cursors. It disappears when you switch tabs, scroll through earlier output, or select text. On Android 8 and later, turning off system animations also disables the trail.
+
 ## Terminal background
 
 Open **Settings → Termux → Terminal View → Background image** and tap **Choose image**. The preview updates as you adjust **Darkness** (0–100%, default 60%) and **Blur** (0–30 dp, default 0).
