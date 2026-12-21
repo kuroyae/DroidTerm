@@ -10,3 +10,6 @@
 -dontobfuscate
 #-renamesourcefileattribute SourceFile
 #-keepattributes SourceFile,LineNumberTable
+
+# JNI methods are resolved by their original class names.
+-keep class com.github.luben.zstd.** { *; }

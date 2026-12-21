@@ -1,0 +1,46 @@
+<resources>
+    <style name="BackupAction" parent="Widget.MaterialComponents.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">#103D40</item>
+        <item name="backgroundTint">#ACF9D7</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="elevation">0dp</item>
+    </style>
+    <style name="BackupPath">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <style name="BackupCaption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="BackupOption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <style name="BackupChoice" parent="BackupOption">
+        <item name="android:buttonTint">@color/backup_accent</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+    <string name="backup_cache_detail" translatable="false">home/.cache · usr/var/cache/apt/archives</string>
+    <string name="backup_home" translatable="false">home/</string>
+    <string name="backup_usr" translatable="false">usr/</string>
+</resources>

@@ -26,6 +26,12 @@ You can also toggle the tabs, keyboard, and extra keys from the terminal menu. I
 
 With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions. Pinning a tab moves it on screen but leaves the shortcut order alone. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
 
+## Backup and restore
+
+On Android 8+, open **Settings → Backup & restore**. Choose `home`, `usr`, or both. Save the unencrypted `.tar.zst` or `.tar.gz` file somewhere private outside DroidTerm.
+
+Restore only trusted archives for your CPU architecture. Restart DroidTerm afterward. Previous files stay in `$HOME/../previous-*`.
+
 ## Cursor trail
 
 When the cursor jumps at least two columns or two rows, a short trail in the cursor’s color fades behind it. Try typing a long command, then press **Ctrl+A** and **Ctrl+E** in Bash to jump between the start and end of the line.

@@ -38,7 +38,8 @@ public class SettingsActivity extends AppCompatActivity {
         if (savedInstanceState == null) {
             getSupportFragmentManager()
                 .beginTransaction()
-                .replace(R.id.settings, new RootPreferencesFragment())
+                .replace(R.id.settings, android.os.Build.VERSION.SDK_INT >= 26 && getIntent().getBooleanExtra("backup", false)
+                    ? new com.termux.app.backup.BackupFragment() : new RootPreferencesFragment())
                 .commit();
         }
 
@@ -59,6 +60,10 @@ public class SettingsActivity extends AppCompatActivity {
             if (context == null) return;
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+            if (android.os.Build.VERSION.SDK_INT < 26) {
+                Preference backup = findPreference("backup_restore");
+                if (backup != null) backup.setVisible(false);
+            }
 
             new Thread() {
                 @Override

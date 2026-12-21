@@ -1,0 +1,6 @@
+<resources>
+    <color name="backup_base">#000000</color>
+    <color name="backup_card">#141A1B</color>
+    <color name="backup_toolbar">#000000</color>
+    <color name="backup_accent">#8DEBCB</color>
+</resources>

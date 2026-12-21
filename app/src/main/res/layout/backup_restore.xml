@@ -1,0 +1,214 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:background="@color/backup_base"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/backup_panel"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawableStart="@drawable/backup_terminal"
+                android:drawablePadding="12dp"
+                android:fontFamily="monospace"
+                android:gravity="center_vertical"
+                android:text="@string/backup_storage"
+                android:textColor="#ACF9D7"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/backup_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/backup_title"
+                android:textColor="#FFFFFF"
+                android:textSize="30sp" />
+
+            <ProgressBar
+                android:id="@+id/backup_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:layout_marginTop="12dp"
+                android:indeterminateTint="#ACF9D7"
+                android:max="100"
+                android:progressBackgroundTint="#447ABCAF"
+                android:progressTint="#ACF9D7"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/backup_split"
+                android:layout_width="match_parent"
+                android:layout_height="9dp"
+                android:layout_marginTop="16dp"
+                android:background="#405254">
+                <View
+                    android:id="@+id/backup_home_bar"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:background="#8DEBCB" />
+                <View
+                    android:id="@+id/backup_usr_bar"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:background="#9EBBFF" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/backup_metrics"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="#DCF6EC"
+                android:textIsSelectable="true"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/backup_path"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="middle"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:textColor="#ABC4C1"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/backup_save"
+                    style="@style/BackupAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/backup_short" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/backup_open"
+                    style="@style/BackupAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:textColor="#ACF9D7"
+                    app:backgroundTint="#284342"
+                    android:text="@string/backup_restore" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/backup_pause"
+                    style="@style/BackupAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:visibility="gone"
+                    android:text="@string/backup_pause" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/backup_cancel"
+                    style="@style/BackupAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:visibility="gone"
+                    android:layout_marginStart="10dp"
+                    android:textColor="#ACF9D7"
+                    app:backgroundTint="#284342"
+                    android:text="@string/backup_cancel" />
+
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="12dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/backup_contents"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="18sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/backup_surface"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <CheckBox
+                android:id="@+id/backup_home"
+                style="@style/BackupChoice"
+                android:text="@string/backup_home" />
+            <TextView style="@style/BackupCaption" android:text="@string/backup_home_detail" />
+
+            <CheckBox
+                android:id="@+id/backup_usr"
+                style="@style/BackupChoice"
+                android:layout_marginTop="8dp"
+                android:buttonTint="#7999E7"
+                android:text="@string/backup_usr" />
+            <TextView style="@style/BackupCaption" android:text="@string/backup_usr_detail" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/BackupPath"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="12dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/backup_options" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/backup_surface"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp">
+
+            <Switch
+                android:id="@+id/backup_zstd"
+                style="@style/BackupOption"
+                android:text="@string/backup_fast" />
+            <TextView
+                android:id="@+id/backup_codec"
+                style="@style/BackupCaption"
+                android:layout_marginTop="0dp" />
+            <Switch
+                android:id="@+id/backup_cache"
+                style="@style/BackupOption"
+                android:text="@string/backup_ignore" />
+            <TextView style="@style/BackupCaption" android:text="@string/backup_cache_detail" />
+
+            <TextView
+                android:id="@+id/backup_history"
+                style="@style/BackupOption"
+                android:background="?attr/selectableItemBackground"
+                android:drawableStart="@drawable/backup_history"
+                android:drawablePadding="10dp"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:text="@string/backup_history" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/BackupCaption"
+            android:layout_marginTop="16dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/backup_detail" />
+    </LinearLayout>
+</ScrollView>

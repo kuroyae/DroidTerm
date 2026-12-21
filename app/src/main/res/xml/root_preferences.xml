@@ -7,6 +7,12 @@
         app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
 
     <Preference
+        app:key="backup_restore"
+        app:title="@string/backup_title"
+        app:summary="@string/backup_summary"
+        app:fragment="com.termux.app.backup.BackupFragment"/>
+
+    <Preference
         app:key="termux_api"
         app:title="@string/termux_api_preferences_title"
         app:summary="@string/termux_api_preferences_summary"
