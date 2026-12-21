@@ -612,10 +612,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (executionCommand.isPluginExecutionCommand)
             mShellManager.mPendingPluginExecutionCommands.remove(executionCommand);
 
-        // Notify {@link TermuxSessionsListViewController} that sessions list has been updated if
-        // activity in is foreground
         if (mTermuxTerminalSessionActivityClient != null)
-            mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
+            mTermuxTerminalSessionActivityClient.refreshSessionTabs();
 
         updateNotification();
 
@@ -623,6 +621,22 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         TermuxActivity.updateTermuxActivityStyling(this, false);
 
         return newTermuxSession;
+    }
+
+    /** Close a confirmed tab now, without waiting for the PTY exit message. */
+    public synchronized int closeSessionTab(TerminalSession session) {
+        int index = getIndexOfSession(session);
+        if (index < 0 || session.getPid() == 0) return -1;
+        if (!session.isRunning()) return removeTermuxSession(session);
+
+        // Processing the result invokes onTermuxSessionExited synchronously, including
+        // plugin result delivery and notifying the tabs of the removal.
+        mShellManager.mTermuxSessions.get(index).killIfExecuting(this, true);
+        if (getIndexOfSession(session) >= 0) return -1;
+
+        // The queued PTY cleanup must not run the activity's normal exit UI a second time.
+        session.updateTerminalSessionClient(mTermuxTerminalSessionServiceClient);
+        return index;
     }
 
     /** Remove a TermuxSession. */
@@ -649,10 +663,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
             mShellManager.mTermuxSessions.remove(termuxSession);
 
-            // Notify {@link TermuxSessionsListViewController} that sessions list has been updated if
-            // activity in is foreground
             if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
+                mTermuxTerminalSessionActivityClient.refreshSessionTabs();
         }
 
         updateNotification();

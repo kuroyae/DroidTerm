@@ -1,0 +1,43 @@
+<com.termux.app.terminal.SessionTabView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:paddingLeft="11dp"
+    android:gravity="center_vertical"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/tab_prompt"
+        android:layout_width="17dp"
+        android:layout_height="17dp"
+        android:layout_marginStart="9dp"
+        android:layout_marginEnd="10dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_tab_prompt" />
+
+    <View
+        android:id="@+id/tab_dot"
+        android:layout_width="6dp"
+        android:layout_height="6dp"
+        android:layout_marginEnd="7dp" />
+
+    <TextView
+        android:id="@+id/tab_label"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:ellipsize="marquee"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:singleLine="true"
+        android:fontFamily="sans-serif-medium"
+        android:textSize="12sp" />
+
+    <ImageButton
+        android:id="@+id/tab_close_button"
+        android:layout_width="36dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/tab_close"
+        android:src="@drawable/ic_tab_close" />
+</com.termux.app.terminal.SessionTabView>

@@ -235,4 +235,17 @@
     <!-- Donate Preference -->
     <string name="donate_preference_title">Donate</string>
 
+    <string name="tab_shell">Shell</string>
+    <string name="tab_pin">Pin tab</string>
+    <string name="tab_unpin">Unpin tab</string>
+    <string name="tab_pinned">Pinned</string>
+    <string name="tab_duplicate">New shell in same directory</string>
+    <string name="tab_unread">New output</string>
+    <string name="tab_exited">Exited</string>
+    <string name="tab_close">Close session</string>
+    <string name="tab_description">Session %1$d, %2$s</string>
+    <string name="tab_hide">Hide session tabs. Hold for settings.</string>
+    <string name="tab_close_named">Close %1$s</string>
+    <string name="action_toggle_toolbar">Toggle terminal toolbar</string>
+    <string name="action_toggle_tabs">Toggle session tabs</string>
 </resources>
