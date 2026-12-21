@@ -1,58 +1,55 @@
 # DroidTerm
 
-DroidTerm is an Android terminal and Linux environment based on [Termux](https://github.com/termux/termux-app). It supports session tabs and [custom wallpapers](#terminal-background) and bundles [Termux:API](termux-api) with its command-line tools.
-
-## Session tabs
-
-A 36 dp tab bar replaces the left session drawer. The active tab joins the terminal background and shows a purple prompt icon. Long titles scroll horizontally. A brighter dot marks new output in a background session. Switching sessions no longer shows a toast.
-
-| Action | Gesture |
-| --- | --- |
-| Open Settings | Hold the up arrow at the right end of the tab bar. |
-| Hide or show tabs | Tap the up arrow to hide. Swipe up with two fingers to hide or down to show. |
-| Zoom the terminal | Pinch or spread two fingers. |
-| Create a session | Tap **+**. Hold **+** to name a session or start a failsafe shell. |
-| Switch sessions | Tap a tab. Swipe across the row to switch when all tabs fit, or scroll the row when they overflow. |
-| Manage a session | Hold its tab to rename it, pin it, or open a new shell in the same directory. |
-| Close a session | Tap **×** and confirm once to stop a running shell. Finished sessions close immediately. |
-
-The terminal menu includes controls for the keyboard, extra keys toolbar, and session tabs. Existing `DRAWER` extra keys now toggle the tab bar.
-
-With hardware shortcuts enabled, use **Ctrl+Alt+Right** to show tabs, **Ctrl+Alt+Left** to hide them, and **Ctrl+Alt+N** or **Ctrl+Alt+P** to switch sessions. Pinning changes only the visual order.
-
-## Terminal background
-
-Hold the up arrow on the tab bar to open Settings, then go to **Termux → Terminal View → Background image**. Tap **Choose image** and use the live preview to adjust two sliders.
-
-- **Darkness** ranges from 0% to 100% and starts at 60%. Increase it if bright parts of the image make text hard to read.
-- **Blur** ranges from 0 to 30 dp. Leave it at 0 for a sharp wallpaper.
-
-All sessions share the same wallpaper. It stays fixed behind the terminal and tab bar when you open the keyboard or hide the tabs. Programs that set their own background colors still draw over the image.
-
-### Extra keys
-
-The row with **CTRL**, **ALT**, and the arrow keys shows a blurred strip of the wallpaper beneath it. To keep the labels readable, the toolbar uses at least 14 dp of blur and 45% darkness, even when the terminal sliders are lower. Without a wallpaper, the toolbar follows the terminal background color.
-
-Tap **Remove image** in the background settings to restore the plain terminal color. DroidTerm deletes its private copy (up to 2048 pixels on the longest side) and leaves the original untouched.
+DroidTerm is a [Termux](https://github.com/termux/termux-app) fork with tabs for shell sessions and a [wallpaper](#terminal-background) shared across tabs. [Termux:API](termux-api) and its command-line tools are built in.
 
 ## Install or update
 
-Choose the APK for your device architecture. Most recent Android phones use `arm64-v8a`.
+For most recent Android phones, grab the `arm64-v8a` APK.
 
-DroidTerm uses the `com.termux` package name. To update in place, use an APK signed with the same key as your installed app. Back up your files before uninstalling or switching builds. Uninstalling clears the app's private storage.
+**Already using Termux?** Both apps use `com.termux`, so you can only install one at a time. An in-place update requires matching signing keys. If you need to uninstall first, back up your files. Android deletes the app’s private storage when you uninstall it.
 
-The bundled API client is available on Android 7 and later. Try `termux-battery-status` in a new session.
+On Android 7 and up, open a shell and try `termux-battery-status` to check that the bundled API works.
+
+## Session tabs
+
+Each tab is a shell session. A bright dot marks new output in a background tab.
+
+- Tap **+** for a new shell. Hold it to name the session or start a failsafe shell.
+- Hold a tab to pin it, rename it, or open another shell in the same directory.
+- Tap **×** to close a session. If the shell is still running, DroidTerm asks first.
+
+Swipe across the tab bar to switch sessions. Once the tabs overflow, swiping scrolls the bar so you can find the tab you want.
+
+**Hold the up arrow for Settings.** A short tap hides the bar. To bring it back, swipe down with two fingers anywhere in the terminal. Swipe up with two fingers to hide it again, or pinch to change the font size.
+
+You can also toggle the tabs, keyboard, and extra keys from the terminal menu. If you have a `DRAWER` key in your extra keys layout, it now toggles the tabs.
+
+With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions. Pinning a tab moves it on screen but leaves the shortcut order alone. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
+
+## Terminal background
+
+Open **Settings → Termux → Terminal View → Background image** and tap **Choose image**. The preview updates as you adjust **Darkness** (0–100%, default 60%) and **Blur** (0–30 dp, default 0).
+
+The wallpaper stays put when the keyboard opens or the tab bar disappears. You’ll see it wherever the terminal uses its default background. Programs that paint their own backgrounds can cover it up.
+
+Even at zero blur, the extra keys row keeps 14 dp of blur behind the labels. It also stays at least 45% dimmed so you can read the keys over a bright photo. With no wallpaper, the row picks up the terminal’s background color.
+
+DroidTerm keeps a private copy of the image, scaled down to 2048 pixels on the longest side if needed. **Remove image** deletes only that copy.
 
 ## Build
 
-The ARM64 debug build has been tested with JDK 21, Gradle 8.14.3, Android SDK 36, and NDK 29.0.14206865. Set `ANDROID_HOME` to your SDK directory. The first build needs network access for dependencies and bootstrap archives.
+The ARM64 debug build has been tested with JDK 21, Gradle 8.14.3, Android SDK 36, and NDK 29.0.14206865.
+
+Set `ANDROID_HOME` to your Android SDK directory, then run the debug build from the repo root.
 
 ```sh
 gradle :app:assembleDebug
 ```
 
-APKs are written to `app/build/outputs/apk/debug/`. Debug builds use the public test key in this repository. Use a private signing key for releases.
+The first build downloads the dependencies and Termux bootstrap archives. You’ll find the APKs in `app/build/outputs/apk/debug/`.
+
+Debug builds use the public test key in this repo. Sign releases with your own private key.
 
 ## Credits and license
 
-DroidTerm builds on [Termux](https://github.com/termux/termux-app) and [Termux:API](https://github.com/termux/termux-api). See [LICENSE.md](LICENSE.md) for GPL-3.0-only terms and exceptions.
+DroidTerm is based on [Termux](https://github.com/termux/termux-app) and [Termux:API](https://github.com/termux/termux-api). See [LICENSE.md](LICENSE.md) for the GPL-3.0-only terms and exceptions.
