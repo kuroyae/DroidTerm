@@ -1,4 +1,7 @@
 <resources>
+    <style name="BackupControls">
+        <item name="colorControlActivated">@color/backup_accent</item>
+    </style>
     <style name="BackupAction" parent="Widget.MaterialComponents.Button.UnelevatedButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>

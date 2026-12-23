@@ -18,6 +18,7 @@ import android.text.format.Formatter;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.view.View;
+import android.view.Window;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -31,6 +32,8 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 
 import com.termux.R;
@@ -55,6 +58,7 @@ public final class BackupFragment extends Fragment {
     private Drawable oldBackground;
     private CharSequence oldTitle;
     private int oldStatusColor;
+    private boolean oldLightStatus;
     private BackupService.Job displayed;
 
     private final ActivityResultLauncher<String> save = registerForActivityResult(
@@ -107,6 +111,7 @@ public final class BackupFragment extends Fragment {
         usr = view.findViewById(R.id.backup_usr);
         cache = view.findViewById(R.id.backup_cache);
         zstd = view.findViewById(R.id.backup_zstd);
+        view.findViewById(R.id.backup_split).setClipToOutline(true); // The XML attribute needs Android 12
         for (CompoundButton option : new CompoundButton[]{home, usr, cache, zstd})
             option.setSaveEnabled(false);
         home.setChecked(prefs.getBoolean("home", true));
@@ -226,13 +231,15 @@ public final class BackupFragment extends Fragment {
         super.onStart();
         Activity activity = requireActivity();
         toolbar = activity.findViewById(com.termux.shared.R.id.toolbar);
-        oldTitle = toolbar.getTitle();
+        oldTitle = activity.getTitle();
         oldBackground = toolbar.getBackground();
         oldStatusColor = activity.getWindow().getStatusBarColor();
         int color = activity.getColor(R.color.backup_toolbar);
         toolbar.setBackground(new android.graphics.drawable.ColorDrawable(color));
-        toolbar.setTitle(R.string.backup_title);
+        activity.setTitle(R.string.backup_title); // The activity sets this on the toolbar again after creation.
         activity.getWindow().setStatusBarColor(color);
+        oldLightStatus = statusBar().isAppearanceLightStatusBars();
+        statusBar().setAppearanceLightStatusBars(ColorUtils.calculateLuminance(color) > 0.5);
         if (!busy() && displayed == null) scan();
         refresh.run();
     }
@@ -241,9 +248,15 @@ public final class BackupFragment extends Fragment {
         requireView().removeCallbacks(refresh);
         scanId++;
         toolbar.setBackground(oldBackground);
-        toolbar.setTitle(oldTitle);
+        requireActivity().setTitle(oldTitle);
+        statusBar().setAppearanceLightStatusBars(oldLightStatus);
         requireActivity().getWindow().setStatusBarColor(oldStatusColor);
         super.onStop();
+    }
+
+    private WindowInsetsControllerCompat statusBar() {
+        Window window = requireActivity().getWindow();
+        return new WindowInsetsControllerCompat(window, window.getDecorView());
     }
 
     private boolean busy() {

@@ -4,11 +4,16 @@ import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.widget.CompoundButton;
 import android.widget.RadioButton;
 import android.widget.TextView;
+
+import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
@@ -21,6 +26,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -78,6 +84,31 @@ public class BackupFragmentTest {
         ((CompoundButton) activity.findViewById(R.id.backup_usr)).setChecked(true);
         assertEquals(both, text(R.id.backup_save));
         assertTrue(text(R.id.backup_history).contains("1.29"));
+    }
+
+    private void assertToolbarIsReadable() {
+        Toolbar toolbar = activity.findViewById(com.termux.shared.R.id.toolbar);
+        assertEquals(activity.getString(R.string.backup_title), toolbar.getTitle().toString());
+        int background = ((ColorDrawable) toolbar.getBackground()).getColor();
+        for (int i = 0; i < toolbar.getChildCount(); i++) {
+            if (!(toolbar.getChildAt(i) instanceof TextView)) continue;
+            int color = ((TextView) toolbar.getChildAt(i)).getCurrentTextColor();
+            assertTrue(ColorUtils.calculateContrast(color, background) > 4.5);
+            return;
+        }
+        throw new AssertionError("No title");
+    }
+
+    @Test public void toolbarNamesTheScreenAndIsReadable() {
+        assertToolbarIsReadable();
+        assertTrue(new WindowInsetsControllerCompat(activity.getWindow(), activity.getWindow().getDecorView())
+            .isAppearanceLightStatusBars());
+    }
+
+    @Test @Config(qualifiers = "w360dp-h740dp-night-xhdpi") public void toolbarIsReadableAtNight() {
+        assertToolbarIsReadable();
+        assertFalse(new WindowInsetsControllerCompat(activity.getWindow(), activity.getWindow().getDecorView())
+            .isAppearanceLightStatusBars());
     }
 
     @Test public void oneFolderAlwaysStaysSelected() {
@@ -144,7 +175,7 @@ public class BackupFragmentTest {
         assertTrue(((RadioButton) dialog.findViewById(R.id.backup_confirm_both)).isChecked());
         ((RadioButton) dialog.findViewById(R.id.backup_confirm_home)).setChecked(true);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        ShadowLooper.idleMainLooper();
         assertTrue(BackupService.job.restore);
         assertEquals(TermuxArchive.Scope.HOME, BackupService.job.scope);
     }
