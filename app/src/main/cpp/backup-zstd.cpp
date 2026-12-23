@@ -3,10 +3,15 @@
 #include <stdint.h>
 #include "zstd/zstd.h"
 
+// Host unit tests override this, as the desktop zstd-jni library hides the ZSTD_* symbols.
+#ifndef ZSTD_LIBRARY
+#define ZSTD_LIBRARY "libzstd-jni-1.5.6-9.so"
+#endif
+
 namespace {
 // Use the same libzstd as the decoder in the pinned zstd-jni AAR.
 struct Api {
-    void* library = dlopen("libzstd-jni-1.5.6-9.so", RTLD_NOW | RTLD_LOCAL);
+    void* library = dlopen(ZSTD_LIBRARY, RTLD_NOW | RTLD_LOCAL);
 
     template<typename F>
     F load(const char* name) {

@@ -151,7 +151,28 @@ android {
 dependencies {
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.robolectric:robolectric:4.10"
+    testImplementation "com.github.luben:zstd-jni:1.5.6-9" // The AAR has no libraries for the host JVM
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:1.1.5"
+}
+
+// Build the Zstd encoder for the host JVM so that unit tests can use it. Requires a C++ compiler and libzstd.
+if (org.gradle.internal.os.OperatingSystem.current().isLinux()) {
+    def hostZstdDir = layout.buildDirectory.dir('host-jni').get().asFile
+    def compileHostZstd = tasks.register('compileHostZstd', Exec) {
+        def source = file('src/main/cpp/backup-zstd.cpp')
+        def library = new File(hostZstdDir, 'libdroidterm-backup.so')
+        def jni = System.getProperty('java.home') + '/include'
+        inputs.file(source)
+        inputs.property('jni', jni)
+        outputs.file(library)
+        doFirst { hostZstdDir.mkdirs() }
+        commandLine 'c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
+            '-DZSTD_LIBRARY="libzstd.so.1"', "-I$jni", "-I$jni/linux", source, '-o', library, '-ldl'
+    }
+    tasks.withType(Test).configureEach {
+        dependsOn compileHostZstd
+        systemProperty 'java.library.path', hostZstdDir.path
+    }
 }
 
 task versionName {
