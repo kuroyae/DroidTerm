@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.IBinder;
@@ -16,6 +17,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.text.TextUtils;
 import android.text.format.Formatter;
 
@@ -123,6 +125,7 @@ public final class BackupService extends Service {
         final Uri uri;
         final boolean restore;
         final boolean zstd;
+        final TermuxArchive.Scope scope;
         final TermuxArchive archive;
         final long id = SystemClock.elapsedRealtime();
         volatile boolean cancelled;
@@ -132,6 +135,8 @@ public final class BackupService extends Service {
         volatile long total;
         volatile long compressed;
         volatile String result;
+        volatile String name;
+        volatile long elapsed;
         volatile long started = id;
         private long pausedAt;
         private PowerManager.WakeLock lock;
@@ -142,6 +147,7 @@ public final class BackupService extends Service {
             this.uri = uri;
             this.restore = restore;
             this.zstd = zstd;
+            this.scope = scope;
             archive = new TermuxArchive(context.getFilesDir().toPath(), (count, size) -> {
                 checkpoint();
                 if (!restore) {
@@ -231,8 +237,7 @@ public final class BackupService extends Service {
             for (int i = 7; i > 0; i--)
                 edit.putString("entry" + i, prefs.getString("entry" + (i - 1), null));
             edit.putString("entry0", now + " " + compressed + " " + (zstd ? "tar.zst" : "tar.gz")).apply();
-            outcome = R.string.backup_saved;
-            result = skippedMessage();
+            finish(R.string.backup_saved, skippedMessage());
         }
 
         private String skippedMessage() {
@@ -257,21 +262,63 @@ public final class BackupService extends Service {
             }) {
                 previous = archive.restore(input, this::beginSwap);
             }
-            outcome = R.string.backup_restored_title;
-            result = context.getString(R.string.backup_restored, previous);
+            finish(R.string.backup_restored_title, context.getString(R.string.backup_restored, previous));
+        }
+
+        private void finish(int title, String details) {
+            elapsed = SystemClock.elapsedRealtime() - started;
+            outcome = title;
+            result = details; // Set last, as it tells the main thread that the job has ended.
         }
 
         void run() {
             try {
+                name = describe(context, uri).name;
                 if (restore) restore();
                 else save();
+            } catch (CancellationException e) {
+                finish(R.string.backup_cancelled, partialMessage());
             } catch (Exception | LinkageError e) {
-                outcome = e instanceof CancellationException ? R.string.backup_cancelled : R.string.backup_error;
-                String message = e instanceof CancellationException ? ""
-                    : context.getString(R.string.backup_failed, e.toString());
-                if (!restore && !removePartial()) message += "\n" + context.getString(R.string.backup_partial);
-                result = message.trim();
+                finish(restore ? R.string.backup_restore_error : R.string.backup_error,
+                    (failure(e) + "\n" + (restore && !swapping ? context.getString(R.string.backup_unchanged)
+                        : partialMessage())).trim());
             }
         }
+
+        private String partialMessage() {
+            return restore || removePartial() ? "" : context.getString(R.string.backup_partial);
+        }
+
+        private String failure(Throwable error) {
+            String message = error.getMessage();
+            for (String root : TermuxArchive.Scope.BOTH.roots)
+                if (restore && ("Missing " + root).equals(message))
+                    return context.getString(R.string.backup_missing, root);
+            // Other messages may be only a path, so keep the type of the error.
+            return error.toString();
+        }
+    }
+
+    static final class Document {
+        String name;
+        long size = -1;
+    }
+
+    /** Asks the document provider, so call this on a background thread. */
+    static Document describe(Context context, Uri uri) {
+        Document document = new Document();
+        try (Cursor cursor = context.getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int size = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (name >= 0) document.name = cursor.getString(name);
+                if (size >= 0 && !cursor.isNull(size)) document.size = cursor.getLong(size);
+            }
+        } catch (RuntimeException ignored) {
+            // The name is only shown to the user.
+        }
+        if (document.name == null) document.name = String.valueOf(uri.getLastPathSegment());
+        return document;
     }
 }

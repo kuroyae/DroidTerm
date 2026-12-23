@@ -1,6 +1,11 @@
 <resources>
-    <color name="backup_base">#000000</color>
-    <color name="backup_card">#141A1B</color>
-    <color name="backup_toolbar">#000000</color>
-    <color name="backup_accent">#8DEBCB</color>
+    <color name="backup_base">#101216</color>
+    <color name="backup_surface">#20232F</color>
+    <color name="backup_ink">#FAFAFF</color>
+    <color name="backup_muted">#A9AEBE</color>
+    <color name="backup_accent">#BBA2FF</color>
+    <color name="backup_on_accent">#1D1238</color>
+    <color name="backup_usr">#E99A64</color>
+    <color name="backup_error">#FFB4AB</color>
+    <color name="backup_toolbar">#181A24</color>
 </resources>

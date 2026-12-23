@@ -1,6 +1,12 @@
 <resources>
-    <color name="backup_base">#F6F8F8</color>
-    <color name="backup_card">#153532</color>
-    <color name="backup_toolbar">#12302F</color>
-    <color name="backup_accent">#006C55</color>
+    <!-- The same palette as the session tabs. -->
+    <color name="backup_base">#FFFFFF</color>
+    <color name="backup_surface">#EFF0F6</color>
+    <color name="backup_ink">#15171C</color>
+    <color name="backup_muted">#565B69</color>
+    <color name="backup_accent">#6346C8</color>
+    <color name="backup_on_accent">#FFFFFF</color>
+    <color name="backup_usr">#A85518</color>
+    <color name="backup_error">#B3261E</color>
+    <color name="backup_toolbar">#181A24</color>
 </resources>

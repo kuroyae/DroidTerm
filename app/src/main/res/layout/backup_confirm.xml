@@ -1,0 +1,49 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="12dp">
+
+        <TextView
+            android:id="@+id/backup_confirm_file"
+            style="@style/BackupText.Caption"
+            android:layout_marginBottom="12dp" />
+
+        <RadioGroup
+            android:id="@+id/backup_confirm_scope"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/backup_confirm_both"
+                style="@style/BackupText"
+                android:buttonTint="@color/backup_accent"
+                android:minHeight="48dp"
+                android:text="@string/backup_both" />
+
+            <RadioButton
+                android:id="@+id/backup_confirm_home"
+                style="@style/BackupText"
+                android:buttonTint="@color/backup_accent"
+                android:minHeight="48dp"
+                android:text="@string/backup_only_home" />
+
+            <RadioButton
+                android:id="@+id/backup_confirm_usr"
+                style="@style/BackupText"
+                android:buttonTint="@color/backup_accent"
+                android:minHeight="48dp"
+                android:text="@string/backup_only_usr" />
+        </RadioGroup>
+
+        <TextView
+            style="@style/BackupText.Caption"
+            android:layout_marginTop="12dp"
+            android:text="@string/backup_warning" />
+    </LinearLayout>
+</ScrollView>

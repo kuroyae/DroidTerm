@@ -9,13 +9,19 @@ import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.text.SpannableString;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -64,20 +70,29 @@ public final class BackupFragment extends Fragment {
 
     private void confirm(Uri uri) {
         if (uri == null) return;
-        String[] choices = {getString(R.string.backup_both), "home/", "usr/"};
-        new AlertDialog.Builder(requireContext())
+        Context context = requireContext().getApplicationContext();
+        new Thread(() -> {
+            BackupService.Document document = BackupService.describe(context, uri);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isAdded() && getView() != null) confirm(uri, document);
+            });
+        }, "DroidTermDocument").start();
+    }
+
+    AlertDialog confirm(Uri uri, BackupService.Document document) {
+        View content = getLayoutInflater().inflate(R.layout.backup_confirm, null);
+        ((TextView) content.findViewById(R.id.backup_confirm_file)).setText(document.size < 0 ? document.name
+            : document.name + "\n" + size(document.size));
+        int[] choices = {R.id.backup_confirm_both, R.id.backup_confirm_home, R.id.backup_confirm_usr};
+        RadioGroup group = content.findViewById(R.id.backup_confirm_scope);
+        group.check(choices[selection().ordinal()]);
+        return new AlertDialog.Builder(requireContext())
             .setTitle(R.string.backup_select)
-            .setSingleChoiceItems(choices, selection().ordinal(), (dialog, index) -> {})
+            .setView(content)
             .setNegativeButton(R.string.backup_cancel, null)
-            .setPositiveButton(R.string.backup_ok, (dialog, which) -> {
-                int index = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
-                new AlertDialog.Builder(requireContext())
-                    .setTitle(getString(R.string.backup_confirm, choices[index]))
-                    .setMessage(R.string.backup_warning)
-                    .setNegativeButton(R.string.backup_cancel, null)
-                    .setPositiveButton(R.string.backup_restore, (d, w) ->
-                        start(uri, true, TermuxArchive.Scope.values()[index]))
-                    .show();
+            .setPositiveButton(R.string.backup_restore, (dialog, which) -> {
+                for (TermuxArchive.Scope scope : TermuxArchive.Scope.values())
+                    if (choices[scope.ordinal()] == group.getCheckedRadioButtonId()) start(uri, true, scope);
             }).show();
     }
 
@@ -116,6 +131,10 @@ public final class BackupFragment extends Fragment {
         view.findViewById(R.id.backup_cancel).setOnClickListener(v -> job.cancel());
         view.findViewById(R.id.backup_pause).setOnClickListener(v -> job.togglePause());
         view.findViewById(R.id.backup_history).setOnClickListener(v -> history());
+        view.findViewById(R.id.backup_dismiss).setOnClickListener(v -> {
+            if (!busy()) job = null;
+            render();
+        });
     }
 
     private String date(long millis) {
@@ -124,7 +143,8 @@ public final class BackupFragment extends Fragment {
     }
 
     private String size(long bytes) {
-        return bytes < 0 ? "…" : Formatter.formatFileSize(requireContext(), bytes);
+        if (bytes < 0) return measuring ? "…" : getString(R.string.backup_unknown);
+        return Formatter.formatFileSize(requireContext(), bytes);
     }
 
     private void history() {
@@ -135,7 +155,7 @@ public final class BackupFragment extends Fragment {
             String[] values = record.split(" ");
             if (text.length() > 0) text.append("\n\n");
             text.append(date(Long.parseLong(values[0]))).append("\n")
-                .append(size(Long.parseLong(values[1]))).append(" · ").append(values[2]);
+                .append(size(Long.parseLong(values[1]))).append(", ").append(values[2]);
         }
         new AlertDialog.Builder(requireContext()).setTitle(R.string.backup_history)
             .setMessage(text.length() == 0 ? getString(R.string.backup_empty) : text)
@@ -158,12 +178,17 @@ public final class BackupFragment extends Fragment {
             } catch (IOException | CancellationException ignored) {}
             view.post(() -> {
                 if (scanId != token || getView() != view) return;
-                homeSize = sizes[0];
-                usrSize = sizes[1];
-                measuring = false;
-                render();
+                setSizes(sizes[0], sizes[1]);
             });
         }, "DroidTermStorage").start();
+    }
+
+    void setSizes(long homeBytes, long usrBytes) {
+        scanId++; // Ignore any scan that is still running.
+        homeSize = homeBytes;
+        usrSize = usrBytes;
+        measuring = false;
+        render();
     }
 
     private void pick(boolean restore) {
@@ -191,7 +216,7 @@ public final class BackupFragment extends Fragment {
         try {
             context.startForegroundService(new Intent(context, BackupService.class));
         } catch (RuntimeException e) {
-            job.outcome = R.string.backup_error;
+            job.outcome = restore ? R.string.backup_restore_error : R.string.backup_error;
             job.result = e.toString();
         }
         refresh.run();
@@ -236,8 +261,8 @@ public final class BackupFragment extends Fragment {
                 root.postDelayed(this, 250);
             } else {
                 if (displayed != null) {
-                    if (displayed.outcome == R.string.backup_saved)
-                        Toast.makeText(requireContext(), displayed.outcome, Toast.LENGTH_SHORT).show();
+                    // The result is at the top of the screen.
+                    ((View) root.findViewById(R.id.backup_result).getParent().getParent()).scrollTo(0, 0);
                     scan();
                 }
                 displayed = null;
@@ -250,57 +275,111 @@ public final class BackupFragment extends Fragment {
         }
     };
 
-    private void render() {
+    void render() {
         View root = requireView();
         boolean busy = busy();
-        for (View option : new View[]{home, usr, cache, zstd}) option.setEnabled(!busy);
-        for (int id : new int[]{R.id.backup_save, R.id.backup_open})
-            root.findViewById(id).setVisibility(busy ? View.GONE : View.VISIBLE);
-        for (int id : new int[]{R.id.backup_cancel, R.id.backup_pause})
-            root.findViewById(id).setVisibility(busy && !job.swapping && !job.cancelled ? View.VISIBLE : View.GONE);
-        TextView status = root.findViewById(R.id.backup_status);
-        TextView metrics = root.findViewById(R.id.backup_metrics);
-        TextView path = root.findViewById(R.id.backup_path);
-        ProgressBar bar = root.findViewById(R.id.backup_progress);
-        bar.setVisibility(busy ? View.VISIBLE : View.GONE);
-        root.findViewById(R.id.backup_split).setVisibility(busy ? View.GONE : View.VISIBLE);
-        path.setVisibility(busy ? View.VISIBLE : View.GONE);
-        ((TextView) root.findViewById(R.id.backup_codec)).setText(zstd.isChecked()
-            ? R.string.backup_zstd_detail : R.string.backup_gzip_detail);
-        if (!busy) {
-            long h = home.isChecked() ? homeSize : 0;
-            long u = usr.isChecked() ? usrSize : 0;
-            home.setText(getString(R.string.backup_home) + "   " + size(homeSize));
-            usr.setText(getString(R.string.backup_usr) + "    " + size(usrSize));
-            weight(root.findViewById(R.id.backup_home_bar), h);
-            weight(root.findViewById(R.id.backup_usr_bar), u);
-            if (h >= 0 && u >= 0) status.setText(size(h + u));
-            else status.setText(measuring ? R.string.backup_scan : R.string.backup_unknown);
-            long last = prefs.getLong(BackupService.LAST, 0);
-            String info = last == 0 ? getString(R.string.backup_empty) : getString(R.string.backup_last, date(last));
-            if (job != null && job.result != null && !job.result.isEmpty())
-                info = getString(job.outcome) + "\n" + job.result;
-            metrics.setText(info);
-            return;
+        boolean controls = busy && !job.swapping && !job.cancelled;
+        boolean finished = job != null && job.result != null;
+        show(R.id.backup_result, finished);
+        show(R.id.backup_choose, !busy);
+        show(R.id.backup_running, busy);
+        show(R.id.backup_save, !busy);
+        show(R.id.backup_open, !busy);
+        show(R.id.backup_cancel, controls);
+        show(R.id.backup_pause, controls);
+        show(R.id.backup_actions, !busy || controls);
+        if (finished) renderResult(root.findViewById(R.id.backup_result_title));
+        if (busy) renderProgress(root.findViewById(R.id.backup_progress));
+        else renderChoices();
+    }
+
+    private void renderChoices() {
+        long h = home.isChecked() ? homeSize : 0;
+        long u = usr.isChecked() ? usrSize : 0;
+        folder(home, R.id.backup_home_size, R.string.backup_home, R.string.backup_home_detail, homeSize);
+        folder(usr, R.id.backup_usr_size, R.string.backup_usr, R.string.backup_usr_detail, usrSize);
+        weight(requireView().findViewById(R.id.backup_home_bar), h);
+        weight(requireView().findViewById(R.id.backup_usr_bar), u);
+        text(cache, twoLines(getString(R.string.backup_ignore), getString(R.string.backup_ignore_detail)));
+        text(zstd, twoLines(getString(R.string.backup_fast),
+            getString(zstd.isChecked() ? R.string.backup_zstd_detail : R.string.backup_gzip_detail)));
+        text(R.id.backup_save, h < 0 || u < 0 ? getString(R.string.backup_short)
+            : getString(R.string.backup_short_size, size(h + u)));
+
+        String record = prefs.getString("entry0", null);
+        String last = getString(R.string.backup_empty);
+        if (record != null) {
+            String[] values = record.split(" ");
+            last = getString(R.string.backup_last, DateUtils.getRelativeTimeSpanString(Long.parseLong(values[0]),
+                System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS), size(Long.parseLong(values[1])));
         }
-        ((TextView) root.findViewById(R.id.backup_pause)).setText(job.paused ? R.string.backup_resume : R.string.backup_pause);
-        path.setText(job.archive.current);
-        status.setText(job.phase());
-        bar.setIndeterminate(job.total <= 0 || job.swapping);
+        text(R.id.backup_history, twoLines(getString(R.string.backup_history), last));
+        requireView().findViewById(R.id.backup_history).setEnabled(record != null);
+    }
+
+    private void folder(CompoundButton box, int sizeId, int name, int detail, long bytes) {
+        text(box, twoLines(getString(name), getString(detail)));
+        text(sizeId, size(bytes));
+        box.setContentDescription(box.getText() + "\n" + size(bytes));
+    }
+
+    private void renderProgress(ProgressBar bar) {
+        boolean known = job.total > 0 && !job.swapping;
+        text(R.id.backup_status, getString(job.phase()));
+        text(R.id.backup_file, job.name == null ? "" : job.name);
+        text(R.id.backup_pause, getString(job.paused ? R.string.backup_resume : R.string.backup_pause));
+        text(R.id.backup_path, job.archive.current);
+        text(R.id.backup_percent, getString(R.string.backup_percent, job.percent()));
+        show(R.id.backup_percent, known);
+        show(R.id.backup_metrics, known);
+        bar.setIndeterminate(!known);
+        if (!known) return;
         bar.setProgress(job.percent(), true);
         long bytes = job.bytes;
-        String message = job.total > 0 ? getString(R.string.backup_amount, job.percent(), size(bytes), size(job.total))
-            : size(bytes);
+        String message = getString(R.string.backup_amount, size(bytes), size(job.total));
+        if (!job.restore) message += "\n" + getString(R.string.backup_packed, size(job.compressed));
         long elapsed = SystemClock.elapsedRealtime() - job.started;
-        if (bytes > 0 && elapsed >= 1000 && !job.paused && !job.swapping && !job.cancelled) {
+        if (bytes > 0 && job.total > bytes && elapsed >= 2000 && !job.paused && !job.cancelled) {
             long rate = Math.max(1, (long) (bytes * 1000.0 / elapsed));
-            message += "\n" + getString(R.string.backup_speed, size(rate));
-            if (job.total > bytes && elapsed >= 2000)
-                message += " · " + getString(R.string.backup_eta, DateUtils.formatElapsedTime(1 + (job.total - bytes) / rate));
+            message += "\n" + getString(R.string.backup_eta,
+                DateUtils.formatElapsedTime(1 + (job.total - bytes) / rate), size(rate));
         }
-        message += "\n" + getString(R.string.backup_files, job.archive.files);
-        if (!job.restore) message += " · " + getString(R.string.backup_packed, size(job.compressed));
-        metrics.setText(message);
+        text(R.id.backup_metrics, message);
+    }
+
+    private void renderResult(TextView title) {
+        boolean failed = job.outcome == R.string.backup_error || job.outcome == R.string.backup_restore_error;
+        title.setTextColor(requireContext().getColor(failed ? R.color.backup_error : R.color.backup_ink));
+        text(title, getString(job.outcome));
+        String details = job.result;
+        if (job.outcome == R.string.backup_saved || job.outcome == R.string.backup_restored_title) {
+            int files = (int) Math.min(Integer.MAX_VALUE, job.archive.files);
+            String stats = getResources().getQuantityString(R.plurals.backup_stats, files,
+                size(job.restore ? job.bytes : job.compressed), files, DateUtils.formatElapsedTime(job.elapsed / 1000));
+            details = job.name + "\n" + stats + (details.isEmpty() ? "" : "\n\n" + details);
+        }
+        text(R.id.backup_result_detail, details);
+    }
+
+    private CharSequence twoLines(String title, String detail) {
+        SpannableString text = new SpannableString(title + "\n" + detail);
+        int start = title.length() + 1;
+        text.setSpan(new ForegroundColorSpan(requireContext().getColor(R.color.backup_muted)), start, text.length(), 0);
+        text.setSpan(new RelativeSizeSpan(0.875f), start, text.length(), 0);
+        return text;
+    }
+
+    private void show(int id, boolean visible) {
+        requireView().findViewById(id).setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void text(int id, CharSequence value) {
+        text((TextView) requireView().findViewById(id), value);
+    }
+
+    /** Progress is polled, so leave unchanged text alone. Otherwise screen readers would repeat it. */
+    private static void text(TextView view, CharSequence value) {
+        if (!value.toString().contentEquals(view.getText())) view.setText(value);
     }
 
     private void weight(View bar, long bytes) {
