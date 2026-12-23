@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
+import android.text.TextUtils;
 import android.text.format.Formatter;
 
 import androidx.annotation.RequiresApi;
@@ -28,6 +29,7 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CancellationException;
 
 @RequiresApi(26)
@@ -230,7 +232,15 @@ public final class BackupService extends Service {
                 edit.putString("entry" + i, prefs.getString("entry" + (i - 1), null));
             edit.putString("entry0", now + " " + compressed + " " + (zstd ? "tar.zst" : "tar.gz")).apply();
             outcome = R.string.backup_saved;
-            result = "";
+            result = skippedMessage();
+        }
+
+        private String skippedMessage() {
+            List<String> skipped = archive.skipped;
+            if (skipped.isEmpty()) return "";
+            String names = TextUtils.join("\n", skipped.subList(0, Math.min(skipped.size(), 10)));
+            return context.getString(R.string.backup_skipped, skipped.size(),
+                skipped.size() > 10 ? names + "\n…" : names);
         }
 
         private void restore() throws IOException {

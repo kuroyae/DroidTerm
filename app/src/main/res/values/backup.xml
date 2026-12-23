@@ -10,6 +10,7 @@
     <string name="backup_failed">Failed · %1$s</string>
     <string name="backup_partial">Delete any incomplete output file.</string>
     <string name="backup_saved">Backup complete</string>
+    <string name="backup_skipped">Skipped or incomplete: %1$d\n%2$s</string>
     <string name="backup_restored">Restart DroidTerm. Previous files: %1$s</string>
     <string name="backup_external">Choose a file outside DroidTerm.</string>
     <string name="backup_amount">%1$d%% · %2$s / %3$s</string>

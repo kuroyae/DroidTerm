@@ -14,15 +14,21 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URI;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -57,10 +63,16 @@ final class TermuxArchive {
         }
     }
 
+    // PAX headers holding the percent-encoded bytes of names that are not valid UTF-8.
+    private static final String RAW_PATH = "DROIDTERM.path";
+    private static final String RAW_LINK = "DROIDTERM.linkpath";
+
     private final Scope scope;
     private final boolean skipCache;
     volatile long files;
     volatile String current = "";
+    /** Paths left out of the last backup, or stored incomplete because they could not be read. */
+    final List<String> skipped = new ArrayList<>();
     private final Path root;
     private final Progress progress;
     private final byte[] buffer = new byte[65536];
@@ -167,11 +179,37 @@ final class TermuxArchive {
             || dir.equals(root.resolve("usr/var/cache/apt/archives")));
     }
 
+    /** Walks a root, leaving out what other processes delete or this app may not read. */
+    private abstract class Walker extends SimpleFileVisitor<Path> {
+        private final Path top;
+
+        Walker(Path top) {
+            this.top = top;
+        }
+
+        void failed(Path file, IOException error) {}
+
+        @Override public FileVisitResult visitFileFailed(Path file, IOException error) throws IOException {
+            if (file.equals(top)) throw error;
+            failed(file, error);
+            return FileVisitResult.CONTINUE;
+        }
+
+        @Override public FileVisitResult postVisitDirectory(Path dir, IOException error) throws IOException {
+            return error == null ? FileVisitResult.CONTINUE : visitFileFailed(dir, error);
+        }
+    }
+
+    private void skip(Path file, IOException error) {
+        // A deleted file is not missing from the backup.
+        if (!(error instanceof NoSuchFileException)) skipped.add(root.relativize(file).toString());
+    }
+
     long measure(String name) throws IOException {
         Path dir = root.resolve(name);
         if (!Files.isDirectory(dir, NOFOLLOW_LINKS)) throw new IOException("Missing " + name);
         long[] size = {0};
-        Files.walkFileTree(dir, new SimpleFileVisitor<Path>() {
+        Files.walkFileTree(dir, new Walker(dir) {
             @Override public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes attrs) {
                 return excluded(path) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
@@ -186,6 +224,7 @@ final class TermuxArchive {
     }
 
     void backup(OutputStream destination, boolean zstd) throws IOException {
+        removeInterruptedRestores();
         for (String name : scope.roots) total += measure(name);
         if (zstd) {
             try (NativeZstd stream = new NativeZstd(destination)) {
@@ -211,7 +250,12 @@ final class TermuxArchive {
             tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);
             tar.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX);
             for (String name : scope.roots) {
-                Files.walkFileTree(root.resolve(name), new SimpleFileVisitor<Path>() {
+                Path top = root.resolve(name);
+                Files.walkFileTree(top, new Walker(top) {
+                    @Override void failed(Path file, IOException error) {
+                        skip(file, error);
+                    }
+
                     @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
                         return excluded(dir) ? FileVisitResult.SKIP_SUBTREE : visitFile(dir, attrs);
                     }
@@ -219,29 +263,22 @@ final class TermuxArchive {
                     @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                         progress.update(done, total);
                         if (attrs.isOther()) return FileVisitResult.CONTINUE; // e.g. live sockets
-                        String path = root.relativize(file).toString();
-                        current = path;
-                        if (!attrs.isDirectory()) files++;
+                        current = root.relativize(file).toString();
                         TarArchiveEntry entry;
-                        if (attrs.isSymbolicLink()) {
-                            entry = new TarArchiveEntry(path, TarConstants.LF_SYMLINK);
-                            entry.setLinkName(Files.readSymbolicLink(file).toString());
-                        } else {
-                            entry = new TarArchiveEntry(attrs.isDirectory() ? path + "/" : path);
-                            int mode = 0;
-                            for (PosixFilePermission bit : Files.getPosixFilePermissions(file, NOFOLLOW_LINKS))
-                                mode |= 0400 >> bit.ordinal();
-                            entry.setMode(mode);
-                            if (attrs.isRegularFile()) entry.setSize(attrs.size());
+                        InputStream input = null;
+                        try {
+                            entry = entry(file, attrs);
+                            if (attrs.isRegularFile()) input = Files.newInputStream(file, NOFOLLOW_LINKS);
+                        } catch (IOException e) {
+                            skip(file, e);
+                            return FileVisitResult.CONTINUE;
                         }
-                        entry.setModTime(attrs.lastModifiedTime().toMillis());
-                        tar.putArchiveEntry(entry);
-                        if (attrs.isRegularFile()) {
-                            try (InputStream input = Files.newInputStream(file, NOFOLLOW_LINKS)) {
-                                copy(input, tar);
-                            }
+                        try (InputStream in = input) {
+                            tar.putArchiveEntry(entry);
+                            if (in != null && !copyExactly(in, tar, attrs.size())) skipped.add(current);
+                            tar.closeArchiveEntry();
                         }
-                        tar.closeArchiveEntry();
+                        if (!attrs.isDirectory()) files++;
                         return FileVisitResult.CONTINUE;
                     }
                 });
@@ -250,6 +287,78 @@ final class TermuxArchive {
             tar.finish();
             stream.flush();
         }
+    }
+
+    private TarArchiveEntry entry(Path file, BasicFileAttributes attrs) throws IOException {
+        Path relative = root.relativize(file);
+        String raw = rawName(relative);
+        // Other tar programs ignore the raw header, so give them the unique encoded name.
+        String path = raw == null ? relative.toString() : raw;
+        TarArchiveEntry entry;
+        if (attrs.isSymbolicLink()) {
+            entry = new TarArchiveEntry(path, TarConstants.LF_SYMLINK);
+            Path target = Files.readSymbolicLink(file);
+            String rawTarget = rawName(target);
+            entry.setLinkName(target.toString());
+            if (rawTarget != null) entry.addPaxHeader(RAW_LINK, (target.isAbsolute() ? "/" : "") + rawTarget);
+        } else {
+            entry = new TarArchiveEntry(attrs.isDirectory() ? path + "/" : path);
+            int mode = 0;
+            for (PosixFilePermission bit : Files.getPosixFilePermissions(file, NOFOLLOW_LINKS))
+                mode |= 0400 >> bit.ordinal();
+            entry.setMode(mode);
+            if (attrs.isRegularFile()) entry.setSize(attrs.size());
+        }
+        if (raw != null) entry.addPaxHeader(RAW_PATH, raw);
+        entry.setModTime(attrs.lastModifiedTime().toMillis());
+        return entry;
+    }
+
+    /** Returns the percent-encoded name without a leading slash, or null if it is valid UTF-8. */
+    private static String rawName(Path path) {
+        if (path.toString().indexOf('\uFFFD') < 0) return null;
+        return Paths.get("/").resolve(path).toUri().getRawPath().substring(1);
+    }
+
+    private static Path fromRawName(String raw) throws IOException {
+        try {
+            boolean absolute = raw.startsWith("/");
+            Path path = Paths.get(URI.create("file:///" + (absolute ? raw.substring(1) : raw)));
+            if (path.getNameCount() == 0) throw new IOException("Invalid encoded name");
+            return absolute ? path : path.subpath(0, path.getNameCount());
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid encoded name", e);
+        }
+    }
+
+    /**
+     * Writes exactly the size announced in the tar header, although the file may change meanwhile.
+     * Returns false if the end could not be read and was filled with zeros.
+     */
+    private boolean copyExactly(InputStream in, OutputStream out, long size) throws IOException {
+        boolean complete = true;
+        while (size > 0) {
+            int n = (int) Math.min(buffer.length, size);
+            if (complete) {
+                int read;
+                try {
+                    read = in.read(buffer, 0, n);
+                } catch (IOException e) {
+                    read = -1;
+                }
+                if (read < 0) {
+                    complete = false;
+                    Arrays.fill(buffer, (byte) 0);
+                } else {
+                    n = read;
+                }
+            }
+            out.write(buffer, 0, n);
+            size -= n;
+            done += n;
+            progress.update(done, total);
+        }
+        return complete;
     }
 
     private void copy(InputStream in, OutputStream out) throws IOException {
@@ -262,13 +371,21 @@ final class TermuxArchive {
     }
 
     private static Path checked(Path stage, String name) throws IOException {
-        Path path = stage.getFileSystem().getPath(name);
+        return checked(stage, stage.getFileSystem().getPath(name));
+    }
+
+    private static Path checked(Path stage, TarArchiveEntry entry) throws IOException {
+        String raw = entry.getExtraPaxHeader(RAW_PATH);
+        return raw == null ? checked(stage, entry.getName()) : checked(stage, fromRawName(raw));
+    }
+
+    private static Path checked(Path stage, Path path) throws IOException {
         if (path.isAbsolute()) throw new IOException("Absolute archive path");
         for (Path part : path)
             if ("..".equals(part.toString())) throw new IOException("Invalid archive path");
         path = path.normalize();
         if (!path.startsWith("home") && !path.startsWith("usr"))
-            throw new IOException("Unexpected archive path: " + name);
+            throw new IOException("Unexpected archive path: " + path);
         return stage.resolve(path);
     }
 
@@ -297,7 +414,7 @@ final class TermuxArchive {
             while ((entry = tar.getNextTarEntry()) != null) {
                 progress.update(done, 0);
                 if (!entry.isCheckSumOK() || entry.isSparse()) throw new IOException("Invalid or sparse entry");
-                Path path = checked(stage, entry.getName());
+                Path path = checked(stage, entry);
                 current = entry.getName();
                 if (!scope.includes(stage.relativize(path))) {
                     while (tar.read(buffer) != -1) progress.update(done, 0);
@@ -328,7 +445,7 @@ final class TermuxArchive {
             if (!link.isLink()) continue;
             Path target = checked(stage, link.getLinkName());
             if (!Files.isRegularFile(target, NOFOLLOW_LINKS)) throw new IOException("Invalid hard link");
-            Path path = checked(stage, link.getName());
+            Path path = checked(stage, link);
             try {
                 Files.createLink(path, target);
             } catch (AccessDeniedException denied) {
@@ -343,13 +460,15 @@ final class TermuxArchive {
         }
         for (TarArchiveEntry link : links) {
             progress.update(done, 0);
-            if (link.isSymbolicLink())
-                Files.createSymbolicLink(checked(stage, link.getName()), stage.getFileSystem().getPath(link.getLinkName()));
+            if (!link.isSymbolicLink()) continue;
+            String raw = link.getExtraPaxHeader(RAW_LINK);
+            Files.createSymbolicLink(checked(stage, link),
+                raw == null ? stage.getFileSystem().getPath(link.getLinkName()) : fromRawName(raw));
         }
         for (int i = directories.size() - 1; i >= 0; i--) {
             progress.update(done, 0);
             TarArchiveEntry dir = directories.get(i);
-            metadata(checked(stage, dir.getName()), dir);
+            metadata(checked(stage, dir), dir);
         }
         for (String name : scope.roots)
             if (!Files.isDirectory(stage.resolve(name), NOFOLLOW_LINKS)) throw new IOException("Missing " + name);
@@ -357,6 +476,7 @@ final class TermuxArchive {
     }
 
     Path restore(InputStream source, Runnable beforeSwap) throws IOException {
+        removeInterruptedRestores();
         Path stage = Files.createTempDirectory(root, ".restore-");
         try {
             unpack(source, stage);
@@ -385,18 +505,36 @@ final class TermuxArchive {
             }
             return previous;
         } finally {
-            Files.walkFileTree(stage, new SimpleFileVisitor<Path>() {
-                @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    Files.delete(file);
-                    return FileVisitResult.CONTINUE;
-                }
+            // Leftovers are retried by the next job. They must not hide the result of this one.
+            deleteQuietly(stage);
+        }
+    }
 
-                @Override public FileVisitResult postVisitDirectory(Path dir, IOException error) throws IOException {
-                    if (error != null) throw error;
-                    Files.delete(dir);
-                    return FileVisitResult.CONTINUE;
+    /** Deletes stages left behind when the process died. Only one job runs at a time. */
+    private void removeInterruptedRestores() throws IOException {
+        List<Path> stages = new ArrayList<>();
+        try (DirectoryStream<Path> found = Files.newDirectoryStream(root, ".restore-*")) {
+            for (Path path : found)
+                if (path.getFileName().toString().matches("\\.restore-\\d+")) stages.add(path);
+        }
+        for (Path stage : stages) deleteQuietly(stage);
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
+                // Archived modes may forbid listing the folder or removing its files.
+                Files.setPosixFilePermissions(path, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+                List<Path> children = new ArrayList<>();
+                try (DirectoryStream<Path> found = Files.newDirectoryStream(path)) {
+                    for (Path child : found) children.add(child);
                 }
-            });
+                for (Path child : children) deleteQuietly(child);
+            }
+            Files.delete(path);
+        } catch (IOException | DirectoryIteratorException ignored) {
+            // Keep deleting the other files.
         }
     }
 }

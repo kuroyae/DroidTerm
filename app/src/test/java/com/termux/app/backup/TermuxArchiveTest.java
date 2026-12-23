@@ -11,14 +11,20 @@ import org.junit.rules.TemporaryFolder;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.CancellationException;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 public class TermuxArchiveTest {
     @Rule public TemporaryFolder temp = new TemporaryFolder();
@@ -59,6 +65,7 @@ public class TermuxArchiveTest {
     }
 
     @Test public void nativeZstdRoundTripAcrossMultipleBuffers() throws Exception {
+        assumeHostZstd();
         byte[] data = new byte[5 * 1024 * 1024 + 17];
         new java.util.Random(12).nextBytes(data);
         Files.write(shell, data);
@@ -70,6 +77,7 @@ public class TermuxArchiveTest {
     }
 
     @Test public void zstdSelectiveRestoreSkipsCacheAndChecksTrailer() throws Exception {
+        assumeHostZstd();
         Path doc = Files.write(root.resolve("home/document"), new byte[]{1});
         Files.createDirectory(root.resolve("home/.cache"));
         Files.write(root.resolve("home/.cache/ignored"), new byte[]{2});
@@ -95,6 +103,7 @@ public class TermuxArchiveTest {
     }
 
     @Test public void cancelledZstdBackupNeverProducesCompleteFrame() throws Exception {
+        assumeHostZstd();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         TermuxArchive writer = new TermuxArchive(root, (bytes, total) -> {
             if (bytes > 0) throw new CancellationException();
@@ -161,5 +170,179 @@ public class TermuxArchiveTest {
             assertFalse(Files.exists(root.resolve("escaped")));
             assertTrue(Files.isExecutable(shell));
         }
+    }
+
+    // The host build of the encoder in app/build.gradle only supports Linux.
+    private static void assumeHostZstd() {
+        assumeTrue("Linux".equals(System.getProperty("os.name")));
+    }
+
+    private static byte[] random(int size) {
+        byte[] data = new byte[size];
+        new java.util.Random(size).nextBytes(data);
+        return data;
+    }
+
+    private static void mode(Path path, String mode) throws IOException {
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(mode));
+    }
+
+    private int stages() throws IOException {
+        int count = 0;
+        try (DirectoryStream<Path> found = Files.newDirectoryStream(root, ".restore-*")) {
+            for (Path ignored : found) count++;
+        }
+        return count;
+    }
+
+    @Test public void fileGrowingDuringBackupIsStoredAtItsOriginalSize() throws Exception {
+        byte[] data = random(200000);
+        Path log = Files.write(root.resolve("home/log"), data);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new TermuxArchive(root, (bytes, total) -> {
+            if (bytes > 0) Files.write(log, new byte[1000], StandardOpenOption.APPEND);
+        }).backup(out);
+        assertTrue(Files.size(log) > data.length);
+        archive().restore(new ByteArrayInputStream(out.toByteArray()), () -> {});
+        assertArrayEquals(data, Files.readAllBytes(log));
+    }
+
+    @Test public void fileShrinkingDuringBackupIsPaddedAndReported() throws Exception {
+        byte[] data = random(200000);
+        Path log = Files.write(root.resolve("home/log"), data);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        TermuxArchive writer = new TermuxArchive(root, (bytes, total) -> {
+            if (bytes > 0 && Files.size(log) == data.length) Files.write(log, Arrays.copyOf(data, 70000));
+        });
+        writer.backup(out);
+        assertEquals(Collections.singletonList("home/log"), writer.skipped);
+        archive().restore(new ByteArrayInputStream(out.toByteArray()), () -> {});
+        byte[] restored = Files.readAllBytes(log);
+        assertEquals(data.length, restored.length);
+        assertArrayEquals(Arrays.copyOf(data, 65536), Arrays.copyOf(restored, 65536));
+    }
+
+    @Test public void unreadableEntriesAreSkippedAndReported() throws Exception {
+        Path file = Files.write(root.resolve("home/secret"), new byte[]{1});
+        Path dir = Files.createDirectory(root.resolve("home/locked"));
+        Path good = Files.write(root.resolve("home/good"), new byte[]{2});
+        mode(file, "---------");
+        mode(dir, "---------");
+        assumeTrue(!Files.isReadable(file)); // root can read everything
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            TermuxArchive writer = archive();
+            writer.backup(out);
+            Collections.sort(writer.skipped);
+            assertEquals(Arrays.asList("home/locked", "home/secret"), writer.skipped);
+            Path old = archive().restore(new ByteArrayInputStream(out.toByteArray()), () -> {});
+            file = old.resolve("home/secret");
+            dir = old.resolve("home/locked");
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(good));
+            assertFalse(Files.exists(root.resolve("home/secret")));
+        } finally {
+            mode(file, "rw-------");
+            mode(dir, "rwx------");
+        }
+    }
+
+    @Test public void unreadableRootFailsTheBackup() throws Exception {
+        Path home = root.resolve("home");
+        mode(home, "---------");
+        assumeTrue(!Files.isReadable(home));
+        try {
+            assertThrows(IOException.class, this::backup);
+        } finally {
+            mode(home, "rwx------");
+        }
+    }
+
+    @Test public void filesDeletedDuringBackupAreIgnored() throws Exception {
+        for (int i = 0; i < 4; i++) Files.write(root.resolve("home/tmp" + i), random(1000));
+        TermuxArchive[] writer = new TermuxArchive[1];
+        writer[0] = new TermuxArchive(root, (bytes, total) -> {
+            if (bytes == 0) return;
+            for (int i = 0; i < 4; i++)
+                if (!writer[0].current.equals("home/tmp" + i)) Files.deleteIfExists(root.resolve("home/tmp" + i));
+        });
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        writer[0].backup(out);
+        assertTrue(writer[0].skipped.isEmpty());
+        archive().restore(new ByteArrayInputStream(out.toByteArray()), () -> {});
+        assertTrue(Files.exists(shell));
+    }
+
+    @Test public void namesThatAreNotUtf8SurviveRoundTrip() throws Exception {
+        String base = root.toUri().getRawPath() + "home/";
+        Path first = Paths.get(URI.create("file://" + base + "%A4%A2.txt"));
+        Path second = Paths.get(URI.create("file://" + base + "%A4%A4.txt"));
+        Path nested = Paths.get(URI.create("file://" + base + "%FF%20dir/file"));
+        Path link = root.resolve("home/link");
+        Files.write(first, new byte[]{1});
+        Files.write(second, new byte[]{2});
+        Files.createDirectory(nested.getParent());
+        Files.write(nested, new byte[]{3});
+        Files.createSymbolicLink(link, second.getFileName());
+        byte[] data = backup();
+        archive().restore(new ByteArrayInputStream(data), () -> {});
+        assertArrayEquals(new byte[]{1}, Files.readAllBytes(first));
+        assertArrayEquals(new byte[]{2}, Files.readAllBytes(second));
+        assertArrayEquals(new byte[]{3}, Files.readAllBytes(nested));
+        assertArrayEquals(new byte[]{2}, Files.readAllBytes(link));
+    }
+
+    @Test public void encodedNamesCannotEscapeTheStage() throws Exception {
+        for (String name : new String[]{"home/%2e%2e/%2e%2e/escaped", "/escaped", "home/%00", "home/%zz"}) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (TarArchiveOutputStream tar = new TarArchiveOutputStream(new GZIPOutputStream(output))) {
+                for (String dir : new String[]{"home/", "usr/", "usr/bin/"}) {
+                    tar.putArchiveEntry(new TarArchiveEntry(dir));
+                    tar.closeArchiveEntry();
+                }
+                TarArchiveEntry entry = new TarArchiveEntry("home/plain");
+                entry.addPaxHeader("DROIDTERM.path", name);
+                tar.putArchiveEntry(entry);
+                tar.closeArchiveEntry();
+            }
+            assertThrows(name, IOException.class, () -> archive().restore(
+                new ByteArrayInputStream(output.toByteArray()), () -> fail()));
+        }
+    }
+
+    @Test public void failedRestoreRemovesReadOnlyFoldersAndKeepsTheCause() throws Exception {
+        Path dir = Files.createDirectories(root.resolve("home/go/pkg"));
+        Files.write(dir.resolve("module"), new byte[]{1});
+        mode(dir, "r-xr-xr-x");
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            new TermuxArchive(root, (b, t) -> {}, TermuxArchive.Scope.HOME, false).backup(out);
+            IOException error = assertThrows(IOException.class, () -> archive().restore(
+                new ByteArrayInputStream(out.toByteArray()), () -> fail()));
+            assertEquals("Missing usr", error.getMessage());
+            assertEquals(0, stages());
+        } finally {
+            mode(dir, "rwx------");
+        }
+    }
+
+    private void interruptedRestore() throws IOException {
+        Path dir = Files.createDirectories(root.resolve(".restore-123456/home/locked"));
+        Files.write(dir.resolve("file"), new byte[]{1});
+        mode(dir, "---------");
+    }
+
+    @Test public void nextBackupRemovesInterruptedRestore() throws Exception {
+        interruptedRestore();
+        Path other = Files.createDirectory(root.resolve(".restore-notes"));
+        backup();
+        assertFalse(Files.exists(root.resolve(".restore-123456")));
+        assertTrue(Files.exists(other));
+    }
+
+    @Test public void nextRestoreRemovesInterruptedRestore() throws Exception {
+        byte[] data = backup();
+        interruptedRestore();
+        archive().restore(new ByteArrayInputStream(data), () -> {});
+        assertEquals(0, stages());
     }
 }
