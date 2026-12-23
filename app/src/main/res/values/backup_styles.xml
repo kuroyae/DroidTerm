@@ -47,6 +47,10 @@
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">12dp</item>
     </style>
+    <!-- Lines up with the name of the folder above it. -->
+    <style name="BackupText.Option.Nested">
+        <item name="android:paddingStart">44dp</item>
+    </style>
     <style name="BackupText.Size">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:fontFamily">sans-serif-medium</item>

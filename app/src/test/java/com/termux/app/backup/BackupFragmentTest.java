@@ -6,8 +6,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.view.View;
 import android.os.SystemClock;
 import android.widget.CompoundButton;
+import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.RadioButton;
 import android.widget.TextView;
 
@@ -31,6 +34,8 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -59,7 +64,8 @@ public class BackupFragmentTest {
     }
 
     private BackupService.Job job(boolean restore) {
-        BackupService.Job job = new BackupService.Job(activity, file, restore, TermuxArchive.Scope.BOTH, true, false);
+        BackupService.Job job = new BackupService.Job(activity, file, restore, TermuxArchive.Scope.BOTH, true, false,
+            Collections.emptySet());
         job.name = "DroidTerm-20261223-201500.tar.zst";
         BackupService.job = job;
         return job;
@@ -74,7 +80,85 @@ public class BackupFragmentTest {
     }
 
     private void sizes() {
-        fragment.setSizes(1503238553L, 2362232012L);
+        TermuxArchive.Usage home = new TermuxArchive.Usage();
+        home.total = 4300000000L;
+        home.caches = 200000000L;
+        home.folders.put(".cache", 200000000L);
+        home.folders.put("projects", 600000000L);
+        home.folders.put("kernel", 1200000000L);
+        TermuxArchive.Usage usr = new TermuxArchive.Usage();
+        usr.total = 7600000000L;
+        usr.caches = 2200000000L;
+        fragment.setUsage(home, usr);
+    }
+
+    private CompoundButton box(ListView list, int position) {
+        return list.getAdapter().getView(position, null, list).findViewById(R.id.backup_folder_name);
+    }
+
+    private float weight(int id) {
+        return ((LinearLayout.LayoutParams) activity.findViewById(id).getLayoutParams()).weight;
+    }
+
+    @Test public void skippingCachesIsOnByDefaultAndChangesTheSizes() {
+        sizes();
+        CompoundButton cache = activity.findViewById(R.id.backup_cache);
+        assertTrue(cache.isChecked());
+        assertTrue(cache.getText().toString(), cache.getText().toString().contains("2.40 GB"));
+        assertEquals("4.10 GB", text(R.id.backup_home_size));
+        assertEquals("5.40 GB", text(R.id.backup_usr_size));
+        cache.setChecked(false);
+        assertEquals("4.30 GB", text(R.id.backup_home_size));
+        assertEquals("7.60 GB", text(R.id.backup_usr_size));
+        assertEquals("Back up 11.90 GB", text(R.id.backup_save));
+    }
+
+    @Test public void foldersLeftOutAreRememberedAndLeaveTheBarEmpty() {
+        sizes();
+        assertTrue(text(R.id.backup_folders).endsWith("All included"));
+        activity.findViewById(R.id.backup_folders).performClick();
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        ListView list = dialog.findViewById(R.id.backup_folders_list);
+        assertEquals(2, list.getAdapter().getCount()); // The switch already covers .cache.
+        assertEquals("kernel", box(list, 0).getText().toString());
+        box(list, 0).setChecked(false);
+        String summary = ((TextView) dialog.findViewById(R.id.backup_folders_summary)).getText().toString();
+        assertTrue(summary, summary.startsWith("2.90 GB of 4.10 GB"));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(text(R.id.backup_folders), text(R.id.backup_folders).endsWith("1 folder left out, 1.20 GB"));
+        assertEquals("2.90 GB", text(R.id.backup_home_size));
+        assertEquals(2.9e9f, weight(R.id.backup_home_bar), 1e4f);
+        assertEquals(11.9e9f, ((LinearLayout) activity.findViewById(R.id.backup_split)).getWeightSum(), 1e4f);
+        ((CompoundButton) activity.findViewById(R.id.backup_home)).setChecked(false);
+        assertFalse(visible(R.id.backup_folders));
+        ((CompoundButton) activity.findViewById(R.id.backup_home)).setChecked(true);
+
+        dialog = fragment.chooseFolders();
+        list = dialog.findViewById(R.id.backup_folders_list);
+        assertFalse(box(list, 0).isChecked());
+        fragment.scan(); // Returning to the app measures again.
+        assertEquals("kernel", box(list, 0).getText().toString());
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+        assertTrue(dialog.isShowing());
+        assertTrue(box(list, 0).isChecked());
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        sizes();
+        assertEquals("2.90 GB", text(R.id.backup_home_size));
+    }
+
+    @Test public void confirmationNamesFoldersMissingFromHome() {
+        AlertDialog dialog = fragment.confirm(file, new BackupService.Document());
+        TextView note = dialog.findViewById(R.id.backup_confirm_missing);
+        fragment.showMissing(dialog, BackupService.missingMessage(activity, Collections.emptyList()));
+        assertEquals(View.GONE, note.getVisibility());
+        fragment.showMissing(dialog, BackupService.missingMessage(activity, Arrays.asList("kernel", "music")));
+        assertEquals(View.VISIBLE, note.getVisibility());
+        assertTrue(note.getText().toString().startsWith("Not in this backup: kernel, music\n"));
+        ((RadioButton) dialog.findViewById(R.id.backup_confirm_usr)).setChecked(true);
+        assertEquals(View.GONE, note.getVisibility());
     }
 
     @Test public void choicesShowSizesAndTheButtonShowsTheTotal() {

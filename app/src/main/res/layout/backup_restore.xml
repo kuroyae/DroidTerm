@@ -102,6 +102,11 @@
                         style="@style/BackupText.Size" />
                 </LinearLayout>
 
+                <TextView
+                    android:id="@+id/backup_folders"
+                    style="@style/BackupText.Option.Nested"
+                    android:focusable="true" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -117,15 +122,15 @@
                         style="@style/BackupText.Size" />
                 </LinearLayout>
 
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/backup_cache"
+                    style="@style/BackupText.Option" />
+
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginVertical="12dp"
                     android:background="@color/backup_surface" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/backup_cache"
-                    style="@style/BackupText.Option" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/backup_zstd"

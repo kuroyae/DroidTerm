@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="20dp">
+
+    <CheckBox
+        android:id="@+id/backup_folder_name"
+        style="@style/BackupText.Option.Folder"
+        android:buttonTint="@color/backup_accent"
+        android:ellipsize="middle"
+        android:minHeight="48dp"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/backup_folder_size"
+        style="@style/BackupText.Size" />
+</LinearLayout>

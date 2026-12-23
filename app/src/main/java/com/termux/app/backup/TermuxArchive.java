@@ -29,8 +29,13 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -67,8 +72,14 @@ final class TermuxArchive {
     private static final String RAW_PATH = "DROIDTERM.path";
     private static final String RAW_LINK = "DROIDTERM.linkpath";
 
+    // Stored on the home folder, so that a restore can tell what the backup does not have.
+    private static final String LEFT_OUT = "DROIDTERM.leftout";
+
     private final Scope scope;
     private final boolean skipCache;
+    private final Set<String> leaveOut;
+    /** Folders of home that the restored backup was told to leave out. */
+    volatile List<String> missing = Collections.emptyList();
     volatile long files;
     volatile String current = "";
     /** Paths left out of the last backup, or stored incomplete because they could not be read. */
@@ -84,6 +95,12 @@ final class TermuxArchive {
     }
 
     TermuxArchive(Path root, Progress progress, Scope scope, boolean skipCache) {
+        this(root, progress, scope, skipCache, Collections.emptySet());
+    }
+
+    /** @param leaveOut names of folders directly in home that a backup does not include. */
+    TermuxArchive(Path root, Progress progress, Scope scope, boolean skipCache, Set<String> leaveOut) {
+        this.leaveOut = leaveOut;
         this.scope = scope;
         this.skipCache = skipCache;
         this.root = root;
@@ -174,9 +191,85 @@ final class TermuxArchive {
         backup(destination, false);
     }
 
+    private boolean isTemp(Path dir) {
+        return dir.equals(root.resolve("usr/tmp"));
+    }
+
+    private boolean isCache(Path dir) {
+        return isTemp(dir) || dir.equals(root.resolve("home/.cache"))
+            || dir.equals(root.resolve("usr/var/cache/apt/archives"));
+    }
+
     private boolean excluded(Path dir) {
-        return skipCache && (dir.equals(root.resolve("home/.cache"))
-            || dir.equals(root.resolve("usr/var/cache/apt/archives")));
+        return skipCache && isCache(dir)
+            || dir.getParent().equals(root.resolve("home")) && leaveOut.contains(dir.getFileName().toString());
+    }
+
+    /** The folders in home that this backup leaves out, separated by slashes, or null. */
+    private String leftOut() {
+        List<String> names = new ArrayList<>();
+        for (String name : new TreeSet<>(leaveOut)) {
+            Path dir = root.resolve("home").resolve(name);
+            if (Files.isDirectory(dir, NOFOLLOW_LINKS) && !(skipCache && isCache(dir))) names.add(name);
+        }
+        return names.isEmpty() ? null : String.join("/", names);
+    }
+
+    private static List<String> leftOut(TarArchiveEntry entry) {
+        String names = entry.getExtraPaxHeader(LEFT_OUT);
+        return names == null ? Collections.emptyList() : Arrays.asList(names.split("/"));
+    }
+
+    /** Reads what a backup leaves out from its first entry, without unpacking the rest. */
+    static List<String> leftOut(InputStream source) throws IOException {
+        try (TarArchiveInputStream tar = new TarArchiveInputStream(decompress(source))) {
+            TarArchiveEntry entry = tar.getNextTarEntry();
+            return entry == null ? Collections.emptyList() : leftOut(entry);
+        }
+    }
+
+    /** What a root holds on this device, whatever a backup would leave out. */
+    static final class Usage {
+        long total;
+        /** The part of the total that skipping caches leaves out. */
+        long caches;
+        /** The folders directly in the root. */
+        final Map<String, Long> folders = new HashMap<>();
+    }
+
+    Usage usage(String name) throws IOException {
+        Path top = root.resolve(name);
+        if (!Files.isDirectory(top, NOFOLLOW_LINKS)) throw new IOException("Missing " + name);
+        Usage usage = new Usage();
+        Files.walkFileTree(top, new Walker(top) {
+            private String folder;
+            private Path cache;
+
+            @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                if (top.equals(dir.getParent())) {
+                    folder = dir.getFileName().toString();
+                    usage.folders.put(folder, 0L);
+                }
+                if (isCache(dir)) cache = dir;
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                progress.update(0, 0);
+                if (!attrs.isRegularFile()) return FileVisitResult.CONTINUE;
+                usage.total += attrs.size();
+                if (cache != null) usage.caches += attrs.size();
+                if (folder != null) usage.folders.merge(folder, attrs.size(), Long::sum);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override public FileVisitResult postVisitDirectory(Path dir, IOException error) throws IOException {
+                if (dir.equals(cache)) cache = null;
+                if (top.equals(dir.getParent())) folder = null;
+                return super.postVisitDirectory(dir, error);
+            }
+        });
+        return usage;
     }
 
     /** Walks a root, leaving out what other processes delete or this app may not read. */
@@ -257,7 +350,10 @@ final class TermuxArchive {
                     }
 
                     @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-                        return excluded(dir) ? FileVisitResult.SKIP_SUBTREE : visitFile(dir, attrs);
+                        if (!excluded(dir)) return visitFile(dir, attrs);
+                        // Programs expect the temporary folder to exist, so keep it empty.
+                        if (isTemp(dir)) visitFile(dir, attrs);
+                        return FileVisitResult.SKIP_SUBTREE;
                     }
 
                     @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
@@ -308,6 +404,8 @@ final class TermuxArchive {
                 mode |= 0400 >> bit.ordinal();
             entry.setMode(mode);
             if (attrs.isRegularFile()) entry.setSize(attrs.size());
+            String leftOut = file.equals(root.resolve("home")) ? leftOut() : null;
+            if (leftOut != null) entry.addPaxHeader(LEFT_OUT, leftOut);
         }
         if (raw != null) entry.addPaxHeader(RAW_PATH, raw);
         entry.setModTime(attrs.lastModifiedTime().toMillis());
@@ -397,12 +495,12 @@ final class TermuxArchive {
         Files.setPosixFilePermissions(path, bits);
     }
 
-    private InputStream decompress(InputStream source) throws IOException {
-        BufferedInputStream in = new BufferedInputStream(source, buffer.length);
+    private static InputStream decompress(InputStream source) throws IOException {
+        BufferedInputStream in = new BufferedInputStream(source, 65536);
         in.mark(4);
         boolean zstd = in.read() == 0x28 && in.read() == 0xb5 && in.read() == 0x2f && in.read() == 0xfd;
         in.reset();
-        return zstd ? new ZstdInputStream(in).setLongMax(27) : new GZIPInputStream(in, buffer.length);
+        return zstd ? new ZstdInputStream(in).setLongMax(27) : new GZIPInputStream(in, 65536);
     }
 
     private void unpack(InputStream source, Path stage) throws IOException {
@@ -420,6 +518,7 @@ final class TermuxArchive {
                     while (tar.read(buffer) != -1) progress.update(done, 0);
                     continue;
                 }
+                if (path.equals(stage.resolve("home"))) missing = leftOut(entry);
                 if (!entry.isDirectory()) files++;
                 Files.createDirectories(path.getParent());
                 if (entry.isSymbolicLink() || entry.isLink()) {

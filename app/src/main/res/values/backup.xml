@@ -8,8 +8,19 @@
     <string name="backup_usr_detail">Installed packages and tools</string>
     <string name="backup_unknown">Unavailable</string>
     <string name="backup_required">Select at least one folder</string>
-    <string name="backup_ignore">Skip caches</string>
-    <string name="backup_ignore_detail">Leaves out ~/.cache and downloaded packages</string>
+    <string name="backup_folders">Choose folders in home/</string>
+    <string name="backup_folders_none">All included</string>
+    <plurals name="backup_folders_left_out">
+        <item quantity="one">%1$d folder left out, %2$s</item>
+        <item quantity="other">%1$d folders left out, %2$s</item>
+    </plurals>
+    <string name="backup_folders_title">Choose folders in home/</string>
+    <string name="backup_folders_summary">%1$s of %2$s selected. New folders and files outside folders are always included.</string>
+    <string name="backup_folders_all">Select all</string>
+    <string name="backup_folders_save">Save</string>
+    <string name="backup_ignore">Skip caches and temporary files</string>
+    <string name="backup_ignore_detail">~/.cache, usr/tmp and downloaded packages</string>
+    <string name="backup_ignore_size">%1$s in ~/.cache, usr/tmp and downloaded packages</string>
     <string name="backup_fast">Use Zstandard</string>
     <string name="backup_zstd_detail">Saves a .tar.zst file</string>
     <string name="backup_gzip_detail">Saves a .tar.gz file that more apps can open</string>
@@ -36,6 +47,8 @@
     <string name="backup_both">Replace home/ and usr/</string>
     <string name="backup_only_home">Replace home/ only</string>
     <string name="backup_only_usr">Replace usr/ only</string>
+    <string name="backup_not_included">Not in this backup: %1$s</string>
+    <string name="backup_missing_warning">%1$s\nReplacing home/ moves your copies of these folders out of it, to the files kept from before the restore.</string>
     <string name="backup_warning">Only restore files you trust, made on a device with the same CPU type. Stop running terminal jobs first. Your current files are kept until you delete them.</string>
 
     <!-- Running -->

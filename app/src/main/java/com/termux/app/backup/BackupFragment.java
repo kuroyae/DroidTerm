@@ -18,9 +18,12 @@ import android.text.format.Formatter;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.BaseAdapter;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -41,10 +44,13 @@ import com.termux.R;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 
 import static com.termux.app.backup.BackupService.job;
@@ -54,7 +60,8 @@ import static com.termux.app.backup.BackupService.job;
 public final class BackupFragment extends Fragment {
     private SharedPreferences prefs;
     private CompoundButton home, usr, cache, zstd;
-    private long homeSize = -1, usrSize = -1;
+    /** Null until measured, or if a folder cannot be read. */
+    private TermuxArchive.Usage homeUsage, usrUsage;
     private volatile int scanId;
     private boolean measuring;
     private List<Path> previous = Collections.emptyList();
@@ -84,7 +91,15 @@ public final class BackupFragment extends Fragment {
         new Thread(() -> {
             BackupService.Document document = BackupService.describe(context, uri);
             new Handler(Looper.getMainLooper()).post(() -> {
-                if (isAdded() && getView() != null) confirm(uri, document);
+                if (!isAdded() || getView() == null) return;
+                AlertDialog dialog = confirm(uri, document);
+                // A cloud provider may download the file first, so do not hold up the dialog.
+                new Thread(() -> {
+                    List<String> missing = BackupService.leftOut(context, uri);
+                    new Handler(Looper.getMainLooper()).post(() -> {
+                        if (dialog.isShowing()) showMissing(dialog, BackupService.missingMessage(context, missing));
+                    });
+                }, "DroidTermPeek").start();
             });
         }, "DroidTermDocument").start();
     }
@@ -106,6 +121,118 @@ public final class BackupFragment extends Fragment {
             }).show();
     }
 
+    void showMissing(AlertDialog dialog, String message) {
+        if (message.isEmpty()) return;
+        TextView note = dialog.findViewById(R.id.backup_confirm_missing);
+        RadioGroup group = dialog.findViewById(R.id.backup_confirm_scope);
+        note.setText(getString(R.string.backup_missing_warning, message));
+        RadioGroup.OnCheckedChangeListener update = (view, id) ->
+            note.setVisibility(id == R.id.backup_confirm_usr ? View.GONE : View.VISIBLE);
+        group.setOnCheckedChangeListener(update);
+        update.onCheckedChanged(group, group.getCheckedRadioButtonId());
+    }
+
+    private Set<String> leftOut() {
+        return new HashSet<>(prefs.getStringSet("leftout", Collections.emptySet()));
+    }
+
+    /** The folders in home to choose from, largest first. */
+    private List<String> folders(TermuxArchive.Usage home) {
+        List<String> names = new ArrayList<>();
+        if (home == null) return names;
+        for (String name : home.folders.keySet()) {
+            // Skipping caches already leaves this one out.
+            if (cache.isChecked() && name.equals(".cache")) continue;
+            // Names that are not valid UTF-8 cannot be told apart.
+            if (name.indexOf('\uFFFD') < 0) names.add(name);
+        }
+        Collections.sort(names, (a, b) -> {
+            int order = Long.compare(home.folders.get(b), home.folders.get(a));
+            return order != 0 ? order : a.compareToIgnoreCase(b);
+        });
+        return names;
+    }
+
+    private long leftOutSize(TermuxArchive.Usage home, Set<String> leftOut) {
+        long bytes = 0;
+        for (String name : folders(home))
+            if (leftOut.contains(name)) bytes += home.folders.get(name);
+        return bytes;
+    }
+
+    private long caches(TermuxArchive.Usage usage) {
+        return usage != null && cache.isChecked() ? usage.caches : 0;
+    }
+
+    private long homeSize(TermuxArchive.Usage home, Set<String> leftOut) {
+        return home == null ? -1 : home.total - caches(home) - leftOutSize(home, leftOut);
+    }
+
+    private long usrSize() {
+        return usrUsage == null ? -1 : usrUsage.total - caches(usrUsage);
+    }
+
+    AlertDialog chooseFolders() {
+        TermuxArchive.Usage usage = homeUsage; // Another scan may start while the dialog is open.
+        List<String> names = folders(usage);
+        Set<String> leftOut = leftOut();
+        View content = getLayoutInflater().inflate(R.layout.backup_folders, null);
+        TextView summary = content.findViewById(R.id.backup_folders_summary);
+        ListView list = content.findViewById(R.id.backup_folders_list);
+        Runnable summarize = () -> text(summary, getString(R.string.backup_folders_summary,
+            size(homeSize(usage, leftOut)), size(homeSize(usage, Collections.emptySet()))));
+        summarize.run();
+        BaseAdapter adapter = new BaseAdapter() {
+            @Override public int getCount() {
+                return names.size();
+            }
+
+            @Override public String getItem(int position) {
+                return names.get(position);
+            }
+
+            @Override public long getItemId(int position) {
+                return position;
+            }
+
+            @Override public View getView(int position, View old, ViewGroup parent) {
+                View row = old != null ? old
+                    : getLayoutInflater().inflate(R.layout.backup_folder, parent, false);
+                String name = getItem(position);
+                String bytes = size(usage.folders.get(name));
+                CompoundButton box = row.findViewById(R.id.backup_folder_name);
+                box.setOnCheckedChangeListener(null); // The row may have shown another folder.
+                box.setText(name);
+                box.setContentDescription(name + "\n" + bytes);
+                box.setChecked(!leftOut.contains(name));
+                box.setOnCheckedChangeListener((button, checked) -> {
+                    if (checked) leftOut.remove(name);
+                    else leftOut.add(name);
+                    summarize.run();
+                });
+                ((TextView) row.findViewById(R.id.backup_folder_size)).setText(bytes);
+                return row;
+            }
+        };
+        list.setAdapter(adapter);
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+            .setTitle(R.string.backup_folders_title)
+            .setView(content)
+            .setNeutralButton(R.string.backup_folders_all, null)
+            .setNegativeButton(R.string.backup_cancel, null)
+            .setPositiveButton(R.string.backup_folders_save, (d, which) -> {
+                prefs.edit().putStringSet("leftout", leftOut).apply();
+                render();
+            }).show();
+        // Set here, as a listener on the builder would close the dialog.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            leftOut.removeAll(names);
+            adapter.notifyDataSetChanged();
+            summarize.run();
+        });
+        return dialog;
+    }
+
     private TermuxArchive.Scope selection() {
         if (!home.isChecked()) return TermuxArchive.Scope.USR;
         return usr.isChecked() ? TermuxArchive.Scope.BOTH : TermuxArchive.Scope.HOME;
@@ -122,7 +249,7 @@ public final class BackupFragment extends Fragment {
             option.setSaveEnabled(false);
         home.setChecked(prefs.getBoolean("home", true));
         usr.setChecked(prefs.getBoolean("usr", true));
-        cache.setChecked(prefs.getBoolean("cache", false));
+        cache.setChecked(prefs.getBoolean("cache", true));
         zstd.setChecked(prefs.getBoolean("zstd", true));
         for (CompoundButton option : new CompoundButton[]{home, usr, cache, zstd}) {
             option.setOnCheckedChangeListener((button, checked) -> {
@@ -133,7 +260,6 @@ public final class BackupFragment extends Fragment {
                 }
                 prefs.edit().putBoolean("home", home.isChecked()).putBoolean("usr", usr.isChecked())
                     .putBoolean("cache", cache.isChecked()).putBoolean("zstd", zstd.isChecked()).apply();
-                if (button == cache) scan();
                 render();
             });
         }
@@ -141,6 +267,7 @@ public final class BackupFragment extends Fragment {
         view.findViewById(R.id.backup_open).setOnClickListener(v -> pick(true));
         view.findViewById(R.id.backup_cancel).setOnClickListener(v -> job.cancel());
         view.findViewById(R.id.backup_pause).setOnClickListener(v -> job.togglePause());
+        view.findViewById(R.id.backup_folders).setOnClickListener(v -> chooseFolders());
         view.findViewById(R.id.backup_history).setOnClickListener(v -> history());
         view.findViewById(R.id.backup_previous).setOnClickListener(v -> confirmDelete());
         view.findViewById(R.id.backup_dismiss).setOnClickListener(v -> {
@@ -203,18 +330,18 @@ public final class BackupFragment extends Fragment {
 
     void scan() {
         int token = ++scanId;
-        homeSize = usrSize = -1;
+        homeUsage = usrUsage = null;
         measuring = true;
         View view = requireView();
         Path root = requireContext().getFilesDir().toPath();
         TermuxArchive scanner = new TermuxArchive(root, (b, t) -> {
             if (scanId != token) throw new CancellationException();
-        }, TermuxArchive.Scope.BOTH, cache.isChecked());
+        });
         new Thread(() -> {
-            long[] sizes = {-1, -1};
+            TermuxArchive.Usage[] usage = new TermuxArchive.Usage[2];
             try {
-                sizes[0] = scanner.measure("home");
-                sizes[1] = scanner.measure("usr");
+                usage[0] = scanner.usage("home");
+                usage[1] = scanner.usage("usr");
             } catch (IOException | CancellationException ignored) {}
             List<Path> copies = Collections.emptyList();
             long copiesSize = 0;
@@ -230,15 +357,15 @@ public final class BackupFragment extends Fragment {
                 if (scanId != token || getView() != view) return;
                 previous = foundCopies;
                 previousSize = foundSize;
-                setSizes(sizes[0], sizes[1]);
+                setUsage(usage[0], usage[1]);
             });
         }, "DroidTermStorage").start();
     }
 
-    void setSizes(long homeBytes, long usrBytes) {
+    void setUsage(TermuxArchive.Usage home, TermuxArchive.Usage usr) {
         scanId++; // Ignore any scan that is still running.
-        homeSize = homeBytes;
-        usrSize = usrBytes;
+        homeUsage = home;
+        usrUsage = usr;
         measuring = false;
         render();
     }
@@ -264,7 +391,7 @@ public final class BackupFragment extends Fragment {
             return;
         }
         Context context = requireContext().getApplicationContext();
-        job = new BackupService.Job(context, uri, restore, scope, zstd.isChecked(), cache.isChecked());
+        job = new BackupService.Job(context, uri, restore, scope, zstd.isChecked(), cache.isChecked(), leftOut());
         try {
             context.startForegroundService(new Intent(context, BackupService.class));
         } catch (RuntimeException e) {
@@ -354,13 +481,22 @@ public final class BackupFragment extends Fragment {
     }
 
     private void renderChoices() {
+        Set<String> leftOut = leftOut();
+        long homeSize = homeSize(homeUsage, leftOut);
+        long usrSize = usrSize();
         long h = home.isChecked() ? homeSize : 0;
         long u = usr.isChecked() ? usrSize : 0;
         folder(home, R.id.backup_home_size, R.string.backup_home, R.string.backup_home_detail, homeSize);
         folder(usr, R.id.backup_usr_size, R.string.backup_usr, R.string.backup_usr_detail, usrSize);
+        renderFolders(leftOut);
+        // The whole bar is what this device holds, so whatever is left out stays empty.
+        ((LinearLayout) requireView().findViewById(R.id.backup_split)).setWeightSum(
+            homeUsage == null || usrUsage == null ? 0 : homeUsage.total + usrUsage.total);
         weight(requireView().findViewById(R.id.backup_home_bar), h);
         weight(requireView().findViewById(R.id.backup_usr_bar), u);
-        text(cache, twoLines(getString(R.string.backup_ignore), getString(R.string.backup_ignore_detail)));
+        text(cache, twoLines(getString(R.string.backup_ignore), homeUsage == null || usrUsage == null
+            ? getString(R.string.backup_ignore_detail) : getString(R.string.backup_ignore_size, size(
+                (home.isChecked() ? homeUsage.caches : 0) + (usr.isChecked() ? usrUsage.caches : 0)))));
         text(zstd, twoLines(getString(R.string.backup_fast),
             getString(zstd.isChecked() ? R.string.backup_zstd_detail : R.string.backup_gzip_detail)));
         text(R.id.backup_save, h < 0 || u < 0 ? getString(R.string.backup_short)
@@ -380,6 +516,18 @@ public final class BackupFragment extends Fragment {
         text(R.id.backup_previous, twoLines(getString(R.string.backup_previous), getString(deleting
             ? R.string.backup_deleting : R.string.backup_previous_size, size(previousSize))));
         requireView().findViewById(R.id.backup_previous).setEnabled(!deleting);
+    }
+
+    private void renderFolders(Set<String> leftOut) {
+        List<String> names = folders(homeUsage);
+        boolean any = !names.isEmpty();
+        names.retainAll(leftOut);
+        String detail = homeUsage == null ? size(-1) : names.isEmpty() ? getString(R.string.backup_folders_none)
+            : getResources().getQuantityString(R.plurals.backup_folders_left_out, names.size(), names.size(),
+                size(leftOutSize(homeUsage, leftOut)));
+        show(R.id.backup_folders, home.isChecked());
+        text(R.id.backup_folders, twoLines(getString(R.string.backup_folders), detail));
+        requireView().findViewById(R.id.backup_folders).setEnabled(any);
     }
 
     private void folder(CompoundButton box, int sizeId, int name, int detail, long bytes) {

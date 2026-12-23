@@ -20,6 +20,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.concurrent.CancellationException;
 import java.util.zip.GZIPOutputStream;
 
@@ -93,6 +94,61 @@ public class TermuxArchiveTest {
         assertArrayEquals(new byte[]{9}, Files.readAllBytes(shell));
         data[data.length - 1] ^= 1;
         assertThrows(IOException.class, () -> archive().restore(new ByteArrayInputStream(data), () -> fail()));
+    }
+
+    @Test public void skippingCachesKeepsAnEmptyTemporaryFolder() throws Exception {
+        Files.createDirectories(root.resolve("usr/tmp/build"));
+        Files.write(root.resolve("usr/tmp/build/object"), new byte[1000]);
+        Path nested = Files.createDirectories(root.resolve("home/project/tmp"));
+        Files.write(nested.resolve("file"), new byte[]{1});
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new TermuxArchive(root, (bytes, total) -> {
+            processed = bytes;
+            assertTrue(total == 0 || total == 4);
+        }, TermuxArchive.Scope.BOTH, true).backup(out);
+        assertEquals(4, processed);
+        archive().restore(new ByteArrayInputStream(out.toByteArray()), () -> {});
+        assertTrue(Files.isDirectory(root.resolve("usr/tmp")));
+        assertFalse(Files.exists(root.resolve("usr/tmp/build")));
+        assertTrue(Files.exists(nested.resolve("file")));
+    }
+
+    @Test public void foldersLeftOutOfHomeAreNamedInTheBackup() throws Exception {
+        for (String dir : new String[]{"home/kernel", "home/nhạc của tôi", "home/keep/kernel", "usr/kernel", "home/.cache"})
+            Files.write(Files.createDirectories(root.resolve(dir)).resolve("file"), new byte[100]);
+        Files.write(root.resolve("home/notes"), new byte[]{1}); // A file is never left out.
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new TermuxArchive(root, (bytes, total) -> {
+            processed = bytes;
+            assertTrue(total == 0 || total == 204);
+        }, TermuxArchive.Scope.BOTH, true, new HashSet<>(Arrays.asList("kernel", "nhạc của tôi", "notes", "deleted", ".cache")))
+            .backup(out);
+        assertEquals(204, processed);
+        byte[] data = out.toByteArray();
+        assertEquals(Arrays.asList("kernel", "nhạc của tôi"), TermuxArchive.leftOut(new ByteArrayInputStream(data)));
+
+        TermuxArchive reader = archive();
+        Path old = reader.restore(new ByteArrayInputStream(data), () -> {});
+        assertEquals(Arrays.asList("kernel", "nhạc của tôi"), reader.missing);
+        assertFalse(Files.exists(root.resolve("home/kernel")));
+        assertTrue(Files.exists(old.resolve("home/kernel/file")));
+        for (String file : new String[]{"home/notes", "home/keep/kernel/file", "usr/kernel/file"})
+            assertTrue(file, Files.exists(root.resolve(file)));
+        assertTrue(TermuxArchive.leftOut(new ByteArrayInputStream(backup())).isEmpty());
+    }
+
+    @Test public void usageCountsFoldersAndCachesWhateverIsLeftOut() throws Exception {
+        Files.write(Files.createDirectories(root.resolve("home/project/src")).resolve("file"), new byte[100]);
+        Files.write(Files.createDirectories(root.resolve("home/.cache/pip")).resolve("file"), new byte[20]);
+        Files.write(root.resolve("home/.bashrc"), new byte[3]);
+        Files.createDirectory(root.resolve("home/empty"));
+        Files.createSymbolicLink(root.resolve("home/link"), root.resolve("home/project"));
+        TermuxArchive.Usage home = new TermuxArchive(root, (b, t) -> {}, TermuxArchive.Scope.BOTH, true,
+            Collections.singleton("project")).usage("home");
+        assertEquals(123, home.total);
+        assertEquals(20, home.caches);
+        assertEquals(new HashSet<>(Arrays.asList("project", ".cache", "empty")), home.folders.keySet());
+        assertEquals(100, (long) home.folders.get("project"));
     }
 
     @Test public void homeOnlyArchiveCannotReplaceBothFolders() throws Exception {

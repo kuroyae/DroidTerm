@@ -29,9 +29,12 @@ import com.termux.app.activities.SettingsActivity;
 import java.io.FilterInputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 
 @RequiresApi(26)
@@ -142,7 +145,8 @@ public final class BackupService extends Service {
         private PowerManager.WakeLock lock;
         int outcome;
 
-        Job(Context context, Uri uri, boolean restore, TermuxArchive.Scope scope, boolean zstd, boolean skipCache) {
+        Job(Context context, Uri uri, boolean restore, TermuxArchive.Scope scope, boolean zstd, boolean skipCache,
+            Set<String> leaveOut) {
             this.context = context;
             this.uri = uri;
             this.restore = restore;
@@ -155,7 +159,7 @@ public final class BackupService extends Service {
                     bytes = count;
                     total = size;
                 }
-            }, scope, skipCache);
+            }, scope, skipCache, leaveOut);
         }
 
         int phase() {
@@ -262,7 +266,9 @@ public final class BackupService extends Service {
             }) {
                 previous = archive.restore(input, this::beginSwap);
             }
-            finish(R.string.backup_restored_title, context.getString(R.string.backup_restored, previous));
+            String details = context.getString(R.string.backup_restored, previous);
+            String missing = missingMessage(context, archive.missing);
+            finish(R.string.backup_restored_title, missing.isEmpty() ? details : details + "\n\n" + missing);
         }
 
         private void finish(int title, String details) {
@@ -302,6 +308,23 @@ public final class BackupService extends Service {
     static final class Document {
         String name;
         long size = -1;
+    }
+
+    /** Names the folders that a backup leaves out, or returns an empty string. */
+    static String missingMessage(Context context, List<String> folders) {
+        if (folders.isEmpty()) return "";
+        String names = TextUtils.join(", ", folders.subList(0, Math.min(folders.size(), 10)));
+        return context.getString(R.string.backup_not_included, folders.size() > 10 ? names + ", …" : names);
+    }
+
+    /** Reads the start of a backup, so call this on a background thread. */
+    static List<String> leftOut(Context context, Uri uri) {
+        try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+            if (input != null) return TermuxArchive.leftOut(input);
+        } catch (Exception | LinkageError ignored) {
+            // Restoring reports files that cannot be read.
+        }
+        return Collections.emptyList();
     }
 
     /** Asks the document provider, so call this on a background thread. */

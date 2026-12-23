@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:theme="@style/BackupControls">
+
+    <TextView
+        android:id="@+id/backup_folders_summary"
+        style="@style/BackupText.Caption"
+        android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp" />
+
+    <!-- The weight lets a long list shrink instead of pushing the buttons away. -->
+    <ListView
+        android:id="@+id/backup_folders_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:divider="@null"
+        android:scrollbarStyle="outsideOverlay" />
+</LinearLayout>

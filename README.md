@@ -28,7 +28,7 @@ With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycl
 
 ## Backup and restore
 
-On Android 8+, open **Settings → Backup & restore**. Choose `home`, `usr`, or both. Save the unencrypted `.tar.zst` or `.tar.gz` file somewhere private outside DroidTerm.
+On Android 8+, open **Settings → Backup & restore**. Choose `home`, `usr`, or both, and leave out folders in `home` that you do not need. Caches and `usr/tmp` are skipped by default. Save the unencrypted `.tar.zst` or `.tar.gz` file somewhere private outside DroidTerm.
 
 Restore only trusted archives for your CPU architecture. Restart DroidTerm afterward. Previous files stay in `$HOME/../previous-*`.
 
