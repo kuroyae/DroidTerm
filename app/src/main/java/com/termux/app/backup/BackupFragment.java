@@ -60,10 +60,14 @@ import static com.termux.app.backup.BackupService.job;
 public final class BackupFragment extends Fragment {
     private SharedPreferences prefs;
     private CompoundButton home, usr, cache, zstd;
-    /** Null until measured, or if a folder cannot be read. */
-    private TermuxArchive.Usage homeUsage, usrUsage;
+    /**
+     * Null until measured, or if a folder cannot be read. Measuring can take a minute,
+     * so these stay for the next visit, which shows them until it has measured again.
+     */
+    private static TermuxArchive.Usage homeUsage, usrUsage;
+    /** What is being measured now, or null. */
+    private TermuxArchive.Usage homeScan, usrScan;
     private volatile int scanId;
-    private boolean measuring;
     private List<Path> previous = Collections.emptyList();
     private long previousSize = -1;
     private boolean deleting;
@@ -282,7 +286,7 @@ public final class BackupFragment extends Fragment {
     }
 
     private String size(long bytes) {
-        if (bytes < 0) return measuring ? "…" : getString(R.string.backup_unknown);
+        if (bytes < 0) return getString(R.string.backup_unknown);
         return Formatter.formatFileSize(requireContext(), bytes);
     }
 
@@ -330,43 +334,81 @@ public final class BackupFragment extends Fragment {
 
     void scan() {
         int token = ++scanId;
-        homeUsage = usrUsage = null;
-        measuring = true;
         View view = requireView();
         Path root = requireContext().getFilesDir().toPath();
         TermuxArchive scanner = new TermuxArchive(root, (b, t) -> {
             if (scanId != token) throw new CancellationException();
         });
+        TermuxArchive.Usage home = homeScan = new TermuxArchive.Usage();
+        TermuxArchive.Usage usr = usrScan = new TermuxArchive.Usage();
+        // Each result is shown as soon as it is there. The previous files can wait.
         new Thread(() -> {
-            TermuxArchive.Usage[] usage = new TermuxArchive.Usage[2];
-            try {
-                usage[0] = scanner.usage("home");
-                usage[1] = scanner.usage("usr");
-            } catch (IOException | CancellationException ignored) {}
+            boolean measured = measure(scanner, "home", home);
+            post(view, token, () -> {
+                homeUsage = measured ? home : null;
+                homeScan = null;
+            });
             List<Path> copies = Collections.emptyList();
-            long copiesSize = 0;
+            long size = 0;
             try {
                 copies = TermuxArchive.previousCopies(root);
-                for (Path copy : copies) copiesSize += scanner.measure(copy.getFileName().toString());
+                for (Path copy : copies) size += scanner.measure(copy.getFileName().toString());
             } catch (IOException | CancellationException e) {
-                copiesSize = -1;
+                size = -1;
             }
             List<Path> foundCopies = copies;
-            long foundSize = copiesSize;
-            view.post(() -> {
-                if (scanId != token || getView() != view) return;
+            long foundSize = size;
+            post(view, token, () -> {
                 previous = foundCopies;
                 previousSize = foundSize;
-                setUsage(usage[0], usage[1]);
             });
-        }, "DroidTermStorage").start();
+        }, "DroidTermHome").start();
+        new Thread(() -> {
+            boolean measured = measure(scanner, "usr", usr);
+            post(view, token, () -> {
+                usrUsage = measured ? usr : null;
+                usrScan = null;
+            });
+        }, "DroidTermUsr").start();
+        count.run();
     }
 
+    private static boolean measure(TermuxArchive scanner, String name, TermuxArchive.Usage usage) {
+        try {
+            scanner.measure(name, usage);
+            return true;
+        } catch (IOException | CancellationException e) {
+            return false;
+        }
+    }
+
+    /** Applies what a scan found, unless another one has replaced it. */
+    private void post(View view, int token, Runnable result) {
+        view.post(() -> {
+            if (scanId != token || getView() != view) return;
+            result.run();
+            render();
+        });
+    }
+
+    /** Shows the sizes rising while there are no earlier ones to show. */
+    private final Runnable count = new Runnable() {
+        @Override public void run() {
+            View root = getView();
+            if (root == null) return;
+            root.removeCallbacks(this);
+            render();
+            if (homeUsage == null && homeScan != null || usrUsage == null && usrScan != null)
+                root.postDelayed(this, 500);
+        }
+    };
+
+    /** Shows these sizes and ignores any scan that is still running. */
     void setUsage(TermuxArchive.Usage home, TermuxArchive.Usage usr) {
-        scanId++; // Ignore any scan that is still running.
+        scanId++;
         homeUsage = home;
         usrUsage = usr;
-        measuring = false;
+        homeScan = usrScan = null;
         render();
     }
 
@@ -420,6 +462,7 @@ public final class BackupFragment extends Fragment {
 
     @Override public void onStop() {
         requireView().removeCallbacks(refresh);
+        requireView().removeCallbacks(count);
         scanId++;
         toolbar.setBackground(oldBackground);
         requireActivity().setTitle(oldTitle);
@@ -448,6 +491,7 @@ public final class BackupFragment extends Fragment {
                 root.postDelayed(this, 250);
             } else {
                 if (displayed != null) {
+                    if (displayed.restore) homeUsage = usrUsage = null; // These were of the replaced folders.
                     // The result is at the top of the screen.
                     ((View) root.findViewById(R.id.backup_result).getParent().getParent()).scrollTo(0, 0);
                     scan();
@@ -486,15 +530,24 @@ public final class BackupFragment extends Fragment {
         long usrSize = usrSize();
         long h = home.isChecked() ? homeSize : 0;
         long u = usr.isChecked() ? usrSize : 0;
-        folder(home, R.id.backup_home_size, R.string.backup_home, R.string.backup_home_detail, homeSize);
-        folder(usr, R.id.backup_usr_size, R.string.backup_usr, R.string.backup_usr_detail, usrSize);
+        folder(home, R.id.backup_home_size, R.string.backup_home, R.string.backup_home_detail,
+            sizeSoFar(homeSize, homeScan));
+        folder(usr, R.id.backup_usr_size, R.string.backup_usr, R.string.backup_usr_detail,
+            sizeSoFar(usrSize, usrScan));
         renderFolders(leftOut);
         // The whole bar is what this device holds, so whatever is left out stays empty.
+        boolean known = homeUsage != null && usrUsage != null;
         ((LinearLayout) requireView().findViewById(R.id.backup_split)).setWeightSum(
-            homeUsage == null || usrUsage == null ? 0 : homeUsage.total + usrUsage.total);
-        weight(requireView().findViewById(R.id.backup_home_bar), h);
-        weight(requireView().findViewById(R.id.backup_usr_bar), u);
-        text(cache, twoLines(getString(R.string.backup_ignore), homeUsage == null || usrUsage == null
+            known ? homeUsage.total + usrUsage.total : 0);
+        boolean scanning = homeScan != null || usrScan != null;
+        show(R.id.backup_split, known || !scanning);
+        show(R.id.backup_measuring, !known && scanning);
+        text(R.id.backup_measured, scanning ? getString(known ? R.string.backup_updating : R.string.backup_measuring)
+            : known ? getString(R.string.backup_selected, size(h + u), size(homeUsage.total + usrUsage.total))
+            : getString(R.string.backup_unmeasured));
+        weight(requireView().findViewById(R.id.backup_home_bar), known ? h : 0);
+        weight(requireView().findViewById(R.id.backup_usr_bar), known ? u : 0);
+        text(cache, twoLines(getString(R.string.backup_ignore), h < 0 || u < 0
             ? getString(R.string.backup_ignore_detail) : getString(R.string.backup_ignore_size, size(
                 (home.isChecked() ? homeUsage.caches : 0) + (usr.isChecked() ? usrUsage.caches : 0)))));
         text(zstd, twoLines(getString(R.string.backup_fast),
@@ -522,7 +575,9 @@ public final class BackupFragment extends Fragment {
         List<String> names = folders(homeUsage);
         boolean any = !names.isEmpty();
         names.retainAll(leftOut);
-        String detail = homeUsage == null ? size(-1) : names.isEmpty() ? getString(R.string.backup_folders_none)
+        String detail = homeUsage == null
+            ? getString(homeScan == null ? R.string.backup_unknown : R.string.backup_folders_measuring)
+            : names.isEmpty() ? getString(R.string.backup_folders_none)
             : getResources().getQuantityString(R.plurals.backup_folders_left_out, names.size(), names.size(),
                 size(leftOutSize(homeUsage, leftOut)));
         show(R.id.backup_folders, home.isChecked());
@@ -530,10 +585,15 @@ public final class BackupFragment extends Fragment {
         requireView().findViewById(R.id.backup_folders).setEnabled(any);
     }
 
-    private void folder(CompoundButton box, int sizeId, int name, int detail, long bytes) {
+    private String sizeSoFar(long bytes, TermuxArchive.Usage scan) {
+        return bytes >= 0 || scan == null ? size(bytes)
+            : getString(R.string.backup_so_far, size(Math.max(0, scan.total - caches(scan))));
+    }
+
+    private void folder(CompoundButton box, int sizeId, int name, int detail, String size) {
         text(box, twoLines(getString(name), getString(detail)));
-        text(sizeId, size(bytes));
-        box.setContentDescription(box.getText() + "\n" + size(bytes));
+        text(sizeId, size);
+        box.setContentDescription(box.getText() + "\n" + size);
     }
 
     private void renderProgress(ProgressBar bar) {

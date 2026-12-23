@@ -143,8 +143,9 @@ public class TermuxArchiveTest {
         Files.write(root.resolve("home/.bashrc"), new byte[3]);
         Files.createDirectory(root.resolve("home/empty"));
         Files.createSymbolicLink(root.resolve("home/link"), root.resolve("home/project"));
-        TermuxArchive.Usage home = new TermuxArchive(root, (b, t) -> {}, TermuxArchive.Scope.BOTH, true,
-            Collections.singleton("project")).usage("home");
+        TermuxArchive.Usage home = new TermuxArchive.Usage();
+        new TermuxArchive(root, (b, t) -> {}, TermuxArchive.Scope.BOTH, true,
+            Collections.singleton("project")).measure("home", home);
         assertEquals(123, home.total);
         assertEquals(20, home.caches);
         assertEquals(new HashSet<>(Arrays.asList("project", ".cache", "empty")), home.folders.keySet());

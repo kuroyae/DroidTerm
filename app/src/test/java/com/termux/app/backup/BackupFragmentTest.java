@@ -57,6 +57,7 @@ public class BackupFragmentTest {
         activity = Robolectric.buildActivity(SettingsActivity.class,
             new Intent(context, SettingsActivity.class).putExtra("backup", true)).setup().get();
         fragment = (BackupFragment) activity.getSupportFragmentManager().findFragmentById(R.id.settings);
+        fragment.setUsage(null, null); // Sizes stay for the next visit.
     }
 
     @After public void cleanup() {
@@ -111,6 +112,35 @@ public class BackupFragmentTest {
         assertEquals("4.30 GB", text(R.id.backup_home_size));
         assertEquals("7.60 GB", text(R.id.backup_usr_size));
         assertEquals("Back up 11.90 GB", text(R.id.backup_save));
+    }
+
+    @Test public void sizesAppearOneByOneAndStayWhileMeasuringAgain() throws Exception {
+        Path root = activity.getFilesDir().toPath();
+        Files.createDirectories(root.resolve("home/project"));
+        Files.write(root.resolve("home/project/file"), new byte[5000]);
+        fragment.scan(); // There is no usr folder.
+        assertTrue(text(R.id.backup_home_size), text(R.id.backup_home_size).endsWith("…"));
+        assertTrue(visible(R.id.backup_measuring));
+        assertFalse(visible(R.id.backup_split));
+        assertEquals(activity.getString(R.string.backup_measuring), text(R.id.backup_measured));
+        assertTrue(text(R.id.backup_folders).endsWith(activity.getString(R.string.backup_folders_measuring)));
+        for (int i = 0; i < 100 && (text(R.id.backup_home_size) + text(R.id.backup_usr_size)).contains("…"); i++) {
+            Thread.sleep(50);
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals("5.00 kB", text(R.id.backup_home_size));
+        assertEquals("Unavailable", text(R.id.backup_usr_size));
+        assertFalse(visible(R.id.backup_measuring));
+        assertEquals(activity.getString(R.string.backup_unmeasured), text(R.id.backup_measured));
+        assertTrue(activity.findViewById(R.id.backup_folders).isEnabled());
+        sizes();
+        assertEquals("9.50 GB of 11.90 GB selected", text(R.id.backup_measured));
+        fragment.scan();
+        assertTrue(visible(R.id.backup_split));
+        assertFalse(visible(R.id.backup_measuring));
+        assertEquals(activity.getString(R.string.backup_updating), text(R.id.backup_measured));
+        assertEquals("4.10 GB", text(R.id.backup_home_size));
+        assertEquals("5.40 GB", text(R.id.backup_usr_size));
     }
 
     @Test public void foldersLeftOutAreRememberedAndLeaveTheBarEmpty() {

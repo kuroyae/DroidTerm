@@ -85,6 +85,9 @@ final class TermuxArchive {
     /** Paths left out of the last backup, or stored incomplete because they could not be read. */
     final List<String> skipped = new ArrayList<>();
     private final Path root;
+    private final Path home;
+    private final Path temp;
+    private final List<Path> caches;
     private final Progress progress;
     private final byte[] buffer = new byte[65536];
     private long total;
@@ -104,6 +107,9 @@ final class TermuxArchive {
         this.scope = scope;
         this.skipCache = skipCache;
         this.root = root;
+        home = root.resolve("home");
+        temp = root.resolve("usr/tmp");
+        caches = Arrays.asList(home.resolve(".cache"), temp, root.resolve("usr/var/cache/apt/archives"));
         this.progress = progress;
     }
 
@@ -191,26 +197,17 @@ final class TermuxArchive {
         backup(destination, false);
     }
 
-    private boolean isTemp(Path dir) {
-        return dir.equals(root.resolve("usr/tmp"));
-    }
-
-    private boolean isCache(Path dir) {
-        return isTemp(dir) || dir.equals(root.resolve("home/.cache"))
-            || dir.equals(root.resolve("usr/var/cache/apt/archives"));
-    }
-
     private boolean excluded(Path dir) {
-        return skipCache && isCache(dir)
-            || dir.getParent().equals(root.resolve("home")) && leaveOut.contains(dir.getFileName().toString());
+        return skipCache && caches.contains(dir)
+            || dir.getParent().equals(home) && leaveOut.contains(dir.getFileName().toString());
     }
 
     /** The folders in home that this backup leaves out, separated by slashes, or null. */
     private String leftOut() {
         List<String> names = new ArrayList<>();
         for (String name : new TreeSet<>(leaveOut)) {
-            Path dir = root.resolve("home").resolve(name);
-            if (Files.isDirectory(dir, NOFOLLOW_LINKS) && !(skipCache && isCache(dir))) names.add(name);
+            Path dir = home.resolve(name);
+            if (Files.isDirectory(dir, NOFOLLOW_LINKS) && !(skipCache && caches.contains(dir))) names.add(name);
         }
         return names.isEmpty() ? null : String.join("/", names);
     }
@@ -230,17 +227,17 @@ final class TermuxArchive {
 
     /** What a root holds on this device, whatever a backup would leave out. */
     static final class Usage {
-        long total;
+        // Shown while they rise. Only the measuring thread writes them.
+        volatile long total;
         /** The part of the total that skipping caches leaves out. */
-        long caches;
+        volatile long caches;
         /** The folders directly in the root. */
         final Map<String, Long> folders = new HashMap<>();
     }
 
-    Usage usage(String name) throws IOException {
+    void measure(String name, Usage usage) throws IOException {
         Path top = root.resolve(name);
         if (!Files.isDirectory(top, NOFOLLOW_LINKS)) throw new IOException("Missing " + name);
-        Usage usage = new Usage();
         Files.walkFileTree(top, new Walker(top) {
             private String folder;
             private Path cache;
@@ -250,7 +247,7 @@ final class TermuxArchive {
                     folder = dir.getFileName().toString();
                     usage.folders.put(folder, 0L);
                 }
-                if (isCache(dir)) cache = dir;
+                if (caches.contains(dir)) cache = dir;
                 return FileVisitResult.CONTINUE;
             }
 
@@ -269,7 +266,6 @@ final class TermuxArchive {
                 return super.postVisitDirectory(dir, error);
             }
         });
-        return usage;
     }
 
     /** Walks a root, leaving out what other processes delete or this app may not read. */
@@ -352,7 +348,7 @@ final class TermuxArchive {
                     @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
                         if (!excluded(dir)) return visitFile(dir, attrs);
                         // Programs expect the temporary folder to exist, so keep it empty.
-                        if (isTemp(dir)) visitFile(dir, attrs);
+                        if (dir.equals(temp)) visitFile(dir, attrs);
                         return FileVisitResult.SKIP_SUBTREE;
                     }
 
@@ -404,7 +400,7 @@ final class TermuxArchive {
                 mode |= 0400 >> bit.ordinal();
             entry.setMode(mode);
             if (attrs.isRegularFile()) entry.setSize(attrs.size());
-            String leftOut = file.equals(root.resolve("home")) ? leftOut() : null;
+            String leftOut = file.equals(home) ? leftOut() : null;
             if (leftOut != null) entry.addPaxHeader(LEFT_OUT, leftOut);
         }
         if (raw != null) entry.addPaxHeader(RAW_PATH, raw);

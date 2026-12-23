@@ -9,6 +9,12 @@
     <string name="backup_unknown">Unavailable</string>
     <string name="backup_required">Select at least one folder</string>
     <string name="backup_folders">Choose folders in home/</string>
+    <string name="backup_measuring">Measuring your files. You can back up without waiting.</string>
+    <string name="backup_updating">Updating sizes…</string>
+    <string name="backup_selected">%1$s of %2$s selected</string>
+    <string name="backup_unmeasured">Some folders could not be measured</string>
+    <string name="backup_so_far">%1$s…</string>
+    <string name="backup_folders_measuring">Measuring folders…</string>
     <string name="backup_folders_none">All included</string>
     <plurals name="backup_folders_left_out">
         <item quantity="one">%1$d folder left out, %2$s</item>

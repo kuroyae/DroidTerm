@@ -1,4 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/backup_base"
@@ -70,7 +71,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="12dp"
                     android:layout_marginTop="16dp"
-                    android:layout_marginBottom="8dp"
                     android:background="@drawable/backup_split"
                     android:importantForAccessibility="no">
 
@@ -86,6 +86,28 @@
                         android:layout_height="match_parent"
                         android:background="@color/backup_usr" />
                 </LinearLayout>
+
+                <!-- Takes the place of the bar until the sizes are known. -->
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/backup_measuring"
+                    style="@style/Widget.MaterialComponents.LinearProgressIndicator"
+                    android:layout_width="match_parent"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="16dp"
+                    android:importantForAccessibility="no"
+                    android:indeterminate="true"
+                    android:visibility="gone"
+                    app:indicatorColor="@color/backup_accent"
+                    app:trackColor="@color/backup_surface"
+                    app:trackCornerRadius="6dp"
+                    app:trackThickness="12dp" />
+
+                <TextView
+                    android:id="@+id/backup_measured"
+                    style="@style/BackupText.Caption"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"
+                    android:accessibilityLiveRegion="polite" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
