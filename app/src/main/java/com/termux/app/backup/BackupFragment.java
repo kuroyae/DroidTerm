@@ -39,8 +39,11 @@ import androidx.fragment.app.Fragment;
 import com.termux.R;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CancellationException;
 
@@ -54,6 +57,9 @@ public final class BackupFragment extends Fragment {
     private long homeSize = -1, usrSize = -1;
     private volatile int scanId;
     private boolean measuring;
+    private List<Path> previous = Collections.emptyList();
+    private long previousSize = -1;
+    private boolean deleting;
     private Toolbar toolbar;
     private Drawable oldBackground;
     private CharSequence oldTitle;
@@ -136,6 +142,7 @@ public final class BackupFragment extends Fragment {
         view.findViewById(R.id.backup_cancel).setOnClickListener(v -> job.cancel());
         view.findViewById(R.id.backup_pause).setOnClickListener(v -> job.togglePause());
         view.findViewById(R.id.backup_history).setOnClickListener(v -> history());
+        view.findViewById(R.id.backup_previous).setOnClickListener(v -> confirmDelete());
         view.findViewById(R.id.backup_dismiss).setOnClickListener(v -> {
             if (!busy()) job = null;
             render();
@@ -167,12 +174,40 @@ public final class BackupFragment extends Fragment {
             .setPositiveButton(R.string.backup_ok, null).show();
     }
 
-    private void scan() {
+    private void confirmDelete() {
+        List<Path> copies = previous; // Delete only what the dialog describes.
+        new AlertDialog.Builder(requireContext()).setTitle(R.string.backup_previous_confirm)
+            .setMessage(previousSize < 0 ? getString(R.string.backup_previous_unknown)
+                : getString(R.string.backup_previous_warning, size(previousSize)))
+            .setNegativeButton(R.string.backup_cancel, null)
+            .setPositiveButton(R.string.backup_delete, (dialog, which) -> delete(copies)).show();
+    }
+
+    private void delete(List<Path> copies) {
+        if (deleting) return;
+        deleting = true;
+        render();
+        Context context = requireContext().getApplicationContext();
+        new Thread(() -> {
+            boolean deleted = TermuxArchive.delete(copies);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                deleting = false;
+                if (!deleted) Toast.makeText(context, R.string.backup_delete_error, Toast.LENGTH_LONG).show();
+                if (!isAdded() || getView() == null) return;
+                if (deleted) previous = Collections.emptyList();
+                render();
+                if (!busy()) scan();
+            });
+        }, "DroidTermDelete").start();
+    }
+
+    void scan() {
         int token = ++scanId;
         homeSize = usrSize = -1;
         measuring = true;
         View view = requireView();
-        TermuxArchive scanner = new TermuxArchive(requireContext().getFilesDir().toPath(), (b, t) -> {
+        Path root = requireContext().getFilesDir().toPath();
+        TermuxArchive scanner = new TermuxArchive(root, (b, t) -> {
             if (scanId != token) throw new CancellationException();
         }, TermuxArchive.Scope.BOTH, cache.isChecked());
         new Thread(() -> {
@@ -181,8 +216,20 @@ public final class BackupFragment extends Fragment {
                 sizes[0] = scanner.measure("home");
                 sizes[1] = scanner.measure("usr");
             } catch (IOException | CancellationException ignored) {}
+            List<Path> copies = Collections.emptyList();
+            long copiesSize = 0;
+            try {
+                copies = TermuxArchive.previousCopies(root);
+                for (Path copy : copies) copiesSize += scanner.measure(copy.getFileName().toString());
+            } catch (IOException | CancellationException e) {
+                copiesSize = -1;
+            }
+            List<Path> foundCopies = copies;
+            long foundSize = copiesSize;
             view.post(() -> {
                 if (scanId != token || getView() != view) return;
+                previous = foundCopies;
+                previousSize = foundSize;
                 setSizes(sizes[0], sizes[1]);
             });
         }, "DroidTermStorage").start();
@@ -328,6 +375,11 @@ public final class BackupFragment extends Fragment {
         }
         text(R.id.backup_history, twoLines(getString(R.string.backup_history), last));
         requireView().findViewById(R.id.backup_history).setEnabled(record != null);
+
+        show(R.id.backup_previous, !previous.isEmpty());
+        text(R.id.backup_previous, twoLines(getString(R.string.backup_previous), getString(deleting
+            ? R.string.backup_deleting : R.string.backup_previous_size, size(previousSize))));
+        requireView().findViewById(R.id.backup_previous).setEnabled(!deleting);
     }
 
     private void folder(CompoundButton box, int sizeId, int name, int detail, long bytes) {

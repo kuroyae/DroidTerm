@@ -26,7 +26,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -163,6 +167,46 @@ public class BackupFragmentTest {
         fragment.render();
         assertEquals(activity.getString(R.string.backup_restore_error), text(R.id.backup_result_title));
         assertTrue(text(R.id.backup_result_detail).contains(activity.getString(R.string.backup_unchanged)));
+    }
+
+    private Path previousCopy() throws Exception {
+        Path root = activity.getFilesDir().toPath();
+        Files.createDirectories(root.resolve("home"));
+        Files.createDirectories(root.resolve("usr"));
+        Path copy = Files.createDirectories(root.resolve("previous-42"));
+        Files.createDirectory(copy.resolve("home"));
+        Files.write(copy.resolve("home/file"), new byte[5000]);
+        fragment.scan();
+        waitForRow(true);
+        return copy;
+    }
+
+    private void waitForRow(boolean shown) throws Exception {
+        for (int i = 0; i < 100 && visible(R.id.backup_previous) != shown; i++) {
+            Thread.sleep(50);
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals(shown, visible(R.id.backup_previous));
+    }
+
+    @Test public void previousFilesAreDeletedOnlyAfterConfirmation() throws Exception {
+        assertFalse(visible(R.id.backup_previous));
+        Path copy = previousCopy();
+        assertTrue(text(R.id.backup_previous), text(R.id.backup_previous).contains("5.00 kB"));
+
+        activity.findViewById(R.id.backup_previous).performClick();
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        assertTrue(Files.exists(copy.resolve("home/file")));
+
+        activity.findViewById(R.id.backup_previous).performClick();
+        dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        waitForRow(false);
+        assertFalse(Files.exists(copy));
+        assertTrue(Files.exists(activity.getFilesDir().toPath().resolve("home")));
     }
 
     @Test public void confirmationNamesTheFileAndUsesTheChosenFolder() {

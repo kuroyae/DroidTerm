@@ -339,6 +339,29 @@ public class TermuxArchiveTest {
         assertTrue(Files.exists(other));
     }
 
+    @Test public void deletingPreviousCopiesLeavesOtherFilesAlone() throws Exception {
+        Path live = Files.write(root.resolve("home/document"), new byte[]{1});
+        Path old = archive().restore(new ByteArrayInputStream(backup()), () -> {});
+        Path locked = Files.createDirectory(old.resolve("home/locked"));
+        Files.write(locked.resolve("file"), new byte[]{2});
+        mode(locked, "r-xr-xr-x");
+        Files.createSymbolicLink(old.resolve("home/live"), root.resolve("home"));
+        Path other = Files.createDirectory(root.resolve("previous-notes"));
+        assertEquals(Collections.singletonList(old), TermuxArchive.previousCopies(root));
+        assertTrue(TermuxArchive.delete(TermuxArchive.previousCopies(root)));
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(other));
+        assertArrayEquals(new byte[]{1}, Files.readAllBytes(live));
+        assertTrue(TermuxArchive.previousCopies(root).isEmpty());
+    }
+
+    @Test public void previousCopiesAreNotOfferedWhileALiveFolderIsMissing() throws Exception {
+        Files.createDirectories(root.resolve("previous-12/usr"));
+        assertEquals(1, TermuxArchive.previousCopies(root).size());
+        Files.move(root.resolve("usr"), root.resolve("moved"));
+        assertTrue(TermuxArchive.previousCopies(root).isEmpty());
+    }
+
     @Test public void nextRestoreRemovesInterruptedRestore() throws Exception {
         byte[] data = backup();
         interruptedRestore();

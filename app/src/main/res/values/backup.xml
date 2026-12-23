@@ -16,6 +16,14 @@
     <string name="backup_history">Recent backups</string>
     <string name="backup_last">Last one %1$s, %2$s</string>
     <string name="backup_empty">No backups yet</string>
+    <string name="backup_previous">Files from before a restore</string>
+    <string name="backup_previous_size">%1$s, tap to delete</string>
+    <string name="backup_previous_confirm">Delete previous files?</string>
+    <string name="backup_previous_warning">This permanently deletes %1$s kept from before you restored. Check that your restored files work first.</string>
+    <string name="backup_previous_unknown">This permanently deletes the files kept from before you restored. Check that your restored files work first.</string>
+    <string name="backup_delete">Delete</string>
+    <string name="backup_deleting">Deleting…</string>
+    <string name="backup_delete_error">Some files could not be deleted</string>
     <string name="backup_detail">Backups are not encrypted. Keep them somewhere safe outside DroidTerm. Shared storage and app settings are not included.</string>
     <string name="backup_short">Back up</string>
     <string name="backup_short_size">Back up %1$s</string>
@@ -28,7 +36,7 @@
     <string name="backup_both">Replace home/ and usr/</string>
     <string name="backup_only_home">Replace home/ only</string>
     <string name="backup_only_usr">Replace usr/ only</string>
-    <string name="backup_warning">Only restore files you trust, made on a device with the same CPU type. Stop running terminal jobs first. Your current folders are kept beside home/.</string>
+    <string name="backup_warning">Only restore files you trust, made on a device with the same CPU type. Stop running terminal jobs first. Your current files are kept until you delete them.</string>
 
     <!-- Running -->
     <string name="backup_scan">Checking folder sizes…</string>
@@ -56,7 +64,7 @@
         <item quantity="other">%1$s, %2$,d files, took %3$s</item>
     </plurals>
     <string name="backup_skipped">Skipped or incomplete: %1$d\n%2$s</string>
-    <string name="backup_restored">Close and reopen DroidTerm to use the restored files. Your previous folders are in %1$s</string>
+    <string name="backup_restored">Close and reopen DroidTerm to use the restored files. Your previous files are kept in %1$s\nYou can delete them below.</string>
     <string name="backup_unchanged">Your current files were not changed.</string>
     <string name="backup_missing">This backup has no %1$s/ folder. Restore again and choose only the folder it contains.</string>
     <string name="backup_partial">Delete the incomplete backup file.</string>

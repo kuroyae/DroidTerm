@@ -520,6 +520,34 @@ final class TermuxArchive {
         for (Path stage : stages) deleteQuietly(stage);
     }
 
+    /**
+     * Lists the folders that earlier restores replaced. Returns nothing while home or usr is missing,
+     * as a restore that could not be undone leaves the only copy there.
+     */
+    static List<Path> previousCopies(Path root) throws IOException {
+        List<Path> copies = new ArrayList<>();
+        for (String name : Scope.BOTH.roots)
+            if (!Files.isDirectory(root.resolve(name), NOFOLLOW_LINKS)) return copies;
+        try (DirectoryStream<Path> found = Files.newDirectoryStream(root, "previous-*")) {
+            for (Path path : found)
+                if (path.getFileName().toString().matches("previous-\\d+") && Files.isDirectory(path, NOFOLLOW_LINKS))
+                    copies.add(path);
+        } catch (DirectoryIteratorException e) {
+            throw e.getCause();
+        }
+        return copies;
+    }
+
+    /** Returns whether everything was deleted. */
+    static boolean delete(List<Path> paths) {
+        boolean deleted = true;
+        for (Path path : paths) {
+            deleteQuietly(path);
+            deleted &= !Files.exists(path, NOFOLLOW_LINKS);
+        }
+        return deleted;
+    }
+
     private static void deleteQuietly(Path path) {
         try {
             if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
