@@ -22,6 +22,7 @@ public class SavedSessionsTest {
     @Test public void tabsSurviveSavingInOrder() {
         SavedSessions.Entry build = new SavedSessions.Entry();
         build.id = "a-1";
+        build.program = "vim 'a b'";
         build.name = "build \"x\"\n";
         build.directory = "/data/dự án";
         build.pinned = true;
@@ -31,6 +32,8 @@ public class SavedSessionsTest {
         List<SavedSessions.Entry> read = SavedSessions.decode(SavedSessions.encode(Arrays.asList(build, plain)));
         assertEquals(2, read.size());
         assertEquals(build.id, read.get(0).id);
+        assertEquals(build.program, read.get(0).program);
+        assertNull(read.get(1).program);
         assertEquals(build.name, read.get(0).name);
         assertEquals(build.directory, read.get(0).directory);
         assertTrue(read.get(0).pinned);

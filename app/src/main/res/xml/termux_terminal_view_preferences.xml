@@ -21,6 +21,12 @@
             app:summaryOn="@string/restore_output_on"
             app:title="@string/restore_output_title" />
 
+        <SwitchPreferenceCompat
+            app:key="resume_programs"
+            app:summaryOff="@string/resume_programs_off"
+            app:summaryOn="@string/resume_programs_on"
+            app:title="@string/resume_programs_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

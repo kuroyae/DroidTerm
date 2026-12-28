@@ -20,13 +20,14 @@ public final class TerminalSnapshot {
 
     /**
      * @param maxRows The number of rows to keep of the scrollback.
+     * @param fullScreen Whether to add what a full screen program shows.
      * @return Text and color sequences only, ending in a new line unless empty. Images are left out.
      */
-    public static String capture(TerminalEmulator emulator, int maxRows) {
+    public static String capture(TerminalEmulator emulator, int maxRows, boolean fullScreen) {
         TerminalSnapshot snapshot = new TerminalSnapshot();
         snapshot.add(emulator.mMainBuffer, emulator, -Math.min(maxRows, emulator.mMainBuffer.getActiveTranscriptRows()));
         // Full screen programs draw here, on top of the output that came before them.
-        if (emulator.isAlternateBufferActive()) snapshot.add(emulator.mAltBuffer, emulator, 0);
+        if (fullScreen && emulator.isAlternateBufferActive()) snapshot.add(emulator.mAltBuffer, emulator, 0);
         return snapshot.out.toString();
     }
 

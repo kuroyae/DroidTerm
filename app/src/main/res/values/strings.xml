@@ -248,9 +248,12 @@
     <string name="tab_close_named">Close %1$s</string>
     <string name="action_toggle_toolbar">Toggle terminal toolbar</string>
     <string name="action_toggle_tabs">Toggle session tabs</string>
-    <string name="session_restored">Restored. Programs that were running have stopped.</string>
+    <string name="session_restored">Restored</string>
     <string name="restore_output_title">Restore terminal output</string>
     <string name="restore_output_on">After a restart, tabs show their earlier output again. It is stored unencrypted in the app’s private storage and may include secrets that were on screen. (Default)</string>
     <string name="restore_output_off">Tabs come back empty after a restart, and no output is stored.</string>
+    <string name="resume_programs_title">Resume programs</string>
+    <string name="resume_programs_on">After a restart, opening a tab returns to its Claude Code conversation, or starts its editor, viewer, system monitor or SSH connection again. (Default)</string>
+    <string name="resume_programs_off">Tabs come back with a shell only.</string>
     <string name="action_toggle_overview">Session overview</string>
 </resources>

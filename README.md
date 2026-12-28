@@ -42,7 +42,14 @@ With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycl
 
 ## Restored sessions
 
-If Android kills DroidTerm or you install an update, the next launch opens your tabs again with their names, directories, order, and pins. Each one gets a fresh shell below its earlier output, with colors and up to 1,000 rows of scrollback. Programs that were running have stopped, and images are left out.
+If Android kills DroidTerm or you install an update, the next launch opens your tabs again with their names, directories, order, and pins. Each one gets a fresh shell below its earlier output, with colors and up to 1,000 rows of scrollback. Images are left out.
+
+Some programs start again when you first open their tab:
+
+- Claude Code returns to the conversation that was open in that tab, with the same model and permission mode. It waits for your next message, so work that was cut off does not continue by itself.
+- `vi`, `vim`, `nvim`, `nano`, `micro`, `hx`, `less`, `man`, `top`, `htop`, `btop`, and `ssh` run with the same files or host, unless they were started with options. Unsaved changes in editors are lost.
+
+Everything else stays stopped, as running it twice could do harm. Turn off **Settings → Termux → Terminal View → Resume programs** to get shells only.
 
 The output is stored unencrypted in the app’s private storage, outside the folders that backups include. It can contain passwords or tokens that were on screen. Turn off **Settings → Termux → Terminal View → Restore terminal output** to delete it and keep only the tabs. Closing a tab deletes its output too.
 

@@ -3,7 +3,7 @@ package com.termux.terminal;
 public class TerminalSnapshotTest extends TerminalTestCase {
 
     private String capture() {
-        return TerminalSnapshot.capture(mTerminal, 100);
+        return TerminalSnapshot.capture(mTerminal, 100, true);
     }
 
     /** Draw the snapshot in a new terminal and expect the same snapshot from there. */
@@ -22,7 +22,7 @@ public class TerminalSnapshotTest extends TerminalTestCase {
     public void testTextAndHistory() {
         withTerminalSized(5, 3).enterString("one\r\n\r\ntwo\r\nthree\r\n$ ");
         assertEquals("one\r\n\r\ntwo\r\nthree\r\n$\r\n", capture());
-        assertEquals("\r\ntwo\r\nthree\r\n$\r\n", TerminalSnapshot.capture(mTerminal, 1));
+        assertEquals("\r\ntwo\r\nthree\r\n$\r\n", TerminalSnapshot.capture(mTerminal, 1, true));
         assertSurvives();
     }
 
@@ -55,5 +55,6 @@ public class TerminalSnapshotTest extends TerminalTestCase {
     public void testFullScreenProgramFollowsEarlierOutput() {
         withTerminalSized(6, 3).enterString("shell\r\n\033[?1049h\033[Hfull");
         assertEquals("shell\r\nfull\r\n", capture());
+        assertEquals("shell\r\n", TerminalSnapshot.capture(mTerminal, 100, false));
     }
 }

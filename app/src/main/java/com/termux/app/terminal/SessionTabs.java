@@ -215,6 +215,7 @@ public final class SessionTabs {
         for (String id : state.order) ordered.add(sessions.get(id));
         pages.sync(ordered, current);
         service.saveSessionsSoon();
+        service.onSessionShown(current);
 
         if (ids.isEmpty() || !open) bar.clearSelection();
         if (ids.isEmpty()) {

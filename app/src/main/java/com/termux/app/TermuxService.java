@@ -115,6 +115,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** Sessions with output that is not saved yet. */
     private final Set<TerminalSession> mUnsavedScreens = new HashSet<>();
     private final Runnable mSaveScreens = this::saveScreens;
+    /** The restored session whose program starts once its shell is ready. */
+    private TerminalSession mResuming;
+    private final Runnable mResume = this::resume;
 
     private static final String LOG_TAG = "TermuxService";
 
@@ -183,6 +186,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mCanSaveSessions = false;
         mHandler.removeCallbacks(mSaveSessions);
         mHandler.removeCallbacks(mSaveScreens);
+        mHandler.removeCallbacks(mResume);
 
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
@@ -673,12 +677,39 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     /** Also called while the activity is hidden or gone, which is when Android kills the app. */
     public void onSessionOutput(TerminalSession session) {
+        if (session == mResuming) resumeSoon();
         if (!mCanSaveSessions) return;
         // The shell may have changed its directory.
         saveSessionsSoon();
         // Programs can print all the time, so do not write the screen as often.
         if (mUnsavedScreens.isEmpty()) mHandler.postDelayed(mSaveScreens, 10000);
         mUnsavedScreens.add(session);
+    }
+
+    /** Start the program of a restored tab when it is first shown, as starting all at once takes too much memory. */
+    public void onSessionShown(TerminalSession session) {
+        if (session == mResuming) return;
+        mHandler.removeCallbacks(mResume);
+        mResuming = session != null && SavedSessions.canResume(session) ? session : null;
+        if (mResuming != null) resumeSoon();
+    }
+
+    /** Wait until the shell has been quiet for a moment, which means that it shows its prompt. */
+    private void resumeSoon() {
+        mHandler.removeCallbacks(mResume);
+        mHandler.postDelayed(mResume, 800);
+    }
+
+    private void resume() {
+        TerminalSession session = mResuming;
+        if (session == null) return;
+        if (session.getPid() == 0) {
+            // The shell starts once the terminal knows its size.
+            resumeSoon();
+            return;
+        }
+        mResuming = null;
+        SavedSessions.resume(session);
     }
 
     void saveScreens() {

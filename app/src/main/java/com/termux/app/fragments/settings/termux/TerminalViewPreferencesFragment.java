@@ -61,6 +61,9 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
             case "restore_output":
                 SavedSessions.setScreensSaved(mContext, value);
                 break;
+            case "resume_programs":
+                SavedSessions.setProgramsResumed(mContext, value);
+                break;
             default:
                 break;
         }
@@ -75,6 +78,8 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isTerminalMarginAdjustmentEnabled();
             case "restore_output":
                 return SavedSessions.areScreensSaved(mContext);
+            case "resume_programs":
+                return SavedSessions.areProgramsResumed(mContext);
             default:
                 return false;
         }

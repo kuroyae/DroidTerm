@@ -35,17 +35,19 @@ import java.util.concurrent.Executors;
  */
 public final class SavedSessions {
     static final class Entry {
-        String id, name, directory;
+        String id, name, directory, program;
         boolean failsafe, pinned, current;
     }
 
-    private static final String KEY = "tabs", KEY_SCREENS = "screens";
+    private static final String KEY = "tabs", KEY_SCREENS = "screens", KEY_PROGRAMS = "programs";
     /** The rows of scrollback to keep for each tab. */
     private static final int MAX_ROWS = 1000;
     /** Writes and deletes files in the order they were asked for. */
     private static final ExecutorService files = Executors.newSingleThreadExecutor();
     /** Restored tabs go on using the file they had, as they have a new handle. */
     private static final Map<String, String> ids = new HashMap<>();
+    /** Commands of restored tabs that were not opened yet, by handle. */
+    private static final Map<String, String> programs = new HashMap<>();
 
     private SavedSessions() {}
 
@@ -65,6 +67,32 @@ public final class SavedSessions {
     public static void setScreensSaved(Context context, boolean saved) {
         preferences(context).edit().putBoolean(KEY_SCREENS, saved).apply();
         if (!saved) keepOnly(context, Collections.emptySet());
+    }
+
+    public static boolean areProgramsResumed(Context context) {
+        return preferences(context).getBoolean(KEY_PROGRAMS, true);
+    }
+
+    public static void setProgramsResumed(Context context, boolean resumed) {
+        preferences(context).edit().putBoolean(KEY_PROGRAMS, resumed).apply();
+        if (!resumed) programs.clear();
+    }
+
+    public static boolean canResume(TerminalSession session) {
+        return programs.containsKey(session.mHandle);
+    }
+
+    /** Type the command of a restored tab into its shell, unless the user already started something. */
+    public static void resume(TerminalSession session) {
+        String program = programs.remove(session.mHandle);
+        if (program == null || !RunningProgram.isShellIdle(session.getPid())) return;
+        if (program.startsWith("claude ")) {
+            // It prints the conversation again, so do not keep the old copy above it.
+            byte[] clear = "\033[H\033[2J\033[3J".getBytes(StandardCharsets.UTF_8);
+            session.getEmulator().append(clear, clear.length);
+        }
+        // Ctrl+U drops anything typed so far. The space keeps the command out of the history of most shells.
+        session.write("\u0015 " + program + "\r");
     }
 
     private static File directory(Context context) {
@@ -89,7 +117,9 @@ public final class SavedSessions {
         TermuxSession wrapper = service.getTermuxSessionForTerminalSession(session);
         if (wrapper == null || wrapper.getExecutionCommand().isPluginExecutionCommand ||
             session.getEmulator() == null || !areScreensSaved(service)) return;
-        String screen = TerminalSnapshot.capture(session.getEmulator(), MAX_ROWS);
+        String screen = TerminalSnapshot.capture(session.getEmulator(), MAX_ROWS,
+            // A program that comes back draws its own screen again.
+            !areProgramsResumed(service) || RunningProgram.find(session.getPid()) == null);
         File directory = directory(service);
         String id = id(session.mHandle);
         files.execute(() -> write(directory, id, screen));
@@ -134,6 +164,10 @@ public final class SavedSessions {
             entry.name = session.mSessionName;
             entry.directory = session.getCwd();
             if (entry.directory == null) entry.directory = wrapper.getExecutionCommand().workingDirectory;
+            if (areProgramsResumed(service)) {
+                entry.program = programs.get(handle);
+                if (entry.program == null) entry.program = RunningProgram.find(session.getPid());
+            }
             entry.failsafe = wrapper.getExecutionCommand().isFailsafe;
             entry.pinned = tabs.pinned.contains(handle);
             entry.current = handle.equals(tabs.anchor);
@@ -154,6 +188,8 @@ public final class SavedSessions {
                 exists ? entry.directory : defaultDirectory, entry.failsafe, entry.name);
             if (wrapper == null) continue;
             last = wrapper.getTerminalSession();
+            if (entry.program != null && exists && areProgramsResumed(service))
+                programs.put(last.mHandle, entry.program);
             if (entry.id != null) {
                 ids.put(last.mHandle, entry.id);
                 String screen = areScreensSaved(service) ? read(directory(service), entry.id) : "";
@@ -172,7 +208,7 @@ public final class SavedSessions {
         try {
             for (Entry entry : entries) {
                 // Null values are left out.
-                array.put(new JSONObject().put("id", entry.id).put("name", entry.name).put("directory", entry.directory)
+                array.put(new JSONObject().put("id", entry.id).put("name", entry.name).put("directory", entry.directory).put("program", entry.program)
                     .put("failsafe", entry.failsafe).put("pinned", entry.pinned).put("current", entry.current));
             }
         } catch (JSONException e) {
@@ -192,6 +228,7 @@ public final class SavedSessions {
                 entry.id = object.optString("id", null);
                 entry.name = object.optString("name", null);
                 entry.directory = object.optString("directory", null);
+                entry.program = object.optString("program", null);
                 entry.failsafe = object.optBoolean("failsafe");
                 entry.pinned = object.optBoolean("pinned");
                 entry.current = object.optBoolean("current");
