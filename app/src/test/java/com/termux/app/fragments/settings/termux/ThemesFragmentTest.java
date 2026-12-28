@@ -3,13 +3,13 @@ package com.termux.app.fragments.settings.termux;
 import android.app.AlertDialog;
 import android.app.Application;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.terminal.Downloader;
 import com.termux.app.terminal.TerminalThemes;
 import com.termux.app.terminal.TerminalThemes.Theme;
 import com.termux.terminal.TerminalColorScheme;
@@ -17,6 +17,7 @@ import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TextStyle;
 
 import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,11 +34,11 @@ import org.robolectric.shadows.ShadowLooper;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -68,18 +69,41 @@ public class ThemesFragmentTest {
     }
 
     private Theme active() {
-        return themes.active(themes.list());
+        return themes.active(true);
     }
 
     private String shownName() {
         return ((TextView) activity.findViewById(R.id.theme_name)).getText().toString();
     }
 
+    private RecyclerView list() {
+        return activity.findViewById(R.id.catalog_list);
+    }
+
+    /** Scroll to the card of a theme, as only visible ones exist. */
     private View row(String name) {
-        ViewGroup list = activity.findViewById(R.id.theme_list);
-        for (int i = 0; i < list.getChildCount(); i++)
-            if (name.contentEquals(String.valueOf(list.getChildAt(i).getContentDescription()))) return list.getChildAt(i);
-        return null;
+        flush();
+        for (int i = 0; i < list().getAdapter().getItemCount(); i++) {
+            list().scrollToPosition(i);
+            flush();
+            RecyclerView.ViewHolder holder = list().findViewHolderForAdapterPosition(i);
+            if (holder != null && name.contentEquals(holder.itemView.getContentDescription())) return holder.itemView;
+        }
+        throw new AssertionError(name + " is not in the list");
+    }
+
+    private int count() {
+        flush();
+        return list().getAdapter().getItemCount();
+    }
+
+    private static void flush() {
+        try {
+            Downloader.LOCAL.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+        ShadowLooper.idleMainLooper();
     }
 
     private void edit(int index, String hex) {
@@ -98,10 +122,25 @@ public class ThemesFragmentTest {
             double contrast = ColorUtils.calculateContrast(theme.colors[TextStyle.COLOR_INDEX_FOREGROUND],
                 theme.colors[TextStyle.COLOR_INDEX_BACKGROUND]);
             assertTrue(theme.name + " " + contrast, contrast >= 4);
-            assertNotNull(theme.name, row(theme.name));
         }
         assertTrue(theme("Solarized Light").isLight());
         assertFalse(theme("Dracula").isLight());
+    }
+
+    @Test public void chipsAndSearchNarrowTheList() {
+        assertEquals(29, count());
+        activity.findViewById(R.id.theme_light).performClick();
+        assertEquals(8, count());
+        activity.findViewById(R.id.theme_dark).performClick();
+        assertEquals(21, count());
+        ((EditText) activity.findViewById(R.id.catalog_search)).setText("CATPPUCCIN");
+        assertEquals(3, count());
+        // Nothing was downloaded, and nothing is without asking.
+        activity.findViewById(R.id.catalog_online).performClick();
+        assertEquals(0, count());
+        assertEquals(activity.getString(R.string.themes_online_empty),
+            ((TextView) activity.findViewById(R.id.catalog_status)).getText().toString());
+        assertTrue(activity.findViewById(R.id.catalog_action).isShown());
     }
 
     @Test public void tappingAThemeAppliesItAndTheDefaultRemovesTheFile() {

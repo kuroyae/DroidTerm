@@ -1,0 +1,16 @@
+<resources>
+    <string name="fonts_title">Font</string>
+    <string name="fonts_summary">Change the font and its size, or download another one</string>
+    <string name="fonts_system">System monospace</string>
+    <string name="fonts_unknown">Custom font</string>
+    <string name="fonts_size">Size · %1$d px</string>
+    <string name="fonts_add">Add file</string>
+    <string name="fonts_get">Get</string>
+    <string name="fonts_progress">%1$d%%</string>
+    <string name="fonts_installed_hint">Saved in ~/.termux/fonts. Hold one to delete it.</string>
+    <string name="fonts_no_vietnamese">Lacks some Vietnamese letters</string>
+    <string name="fonts_online_empty">Programming fonts with icons from Nerd Fonts, about 2.5 MB each. Get the list from GitHub first.</string>
+    <string name="fonts_online_status">%1$d fonts from Nerd Fonts · list from %2$s</string>
+    <string name="fonts_error">Could not use this font</string>
+    <string name="fonts_download_error">Could not download %1$s</string>
+</resources>

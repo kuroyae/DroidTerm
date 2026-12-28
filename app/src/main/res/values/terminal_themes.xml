@@ -1,9 +1,9 @@
 <resources>
     <string name="themes_title">Color theme</string>
-    <string name="themes_summary">Pick a theme or make your own</string>
+    <string name="themes_summary">Pick a theme, make your own, or download more</string>
     <string name="themes_unsaved">Custom · not saved</string>
     <string name="themes_colors">Tap a color to change it</string>
-    <string name="themes_save">Save as theme</string>
+    <string name="themes_save">Save</string>
     <string name="themes_save_title">Name this theme</string>
     <string name="themes_save_confirm">Save</string>
     <string name="themes_replace">Replace “%1$s”?</string>
@@ -12,8 +12,18 @@
     <string name="themes_delete_confirm">Delete</string>
     <string name="themes_dark">Dark</string>
     <string name="themes_light">Light</string>
-    <string name="themes_saved">Your themes</string>
-    <string name="themes_saved_summary">Saved in ~/.termux/themes. Hold one to delete it.</string>
+    <string name="themes_saved_summary">Yours are in ~/.termux/themes. Hold one to delete it.</string>
+    <string name="themes_edit">Edit colors</string>
+    <string name="themes_online_empty">More than 1,000 themes from iTerm2-Color-Schemes, in one download of about 200 KB from GitHub.</string>
+    <string name="themes_online_status">%1$d themes · downloaded %2$s</string>
+    <string name="catalog_installed">Installed</string>
+    <string name="catalog_online">Online</string>
+    <string name="catalog_search">Search</string>
+    <string name="catalog_download">Download</string>
+    <string name="catalog_update">Update</string>
+    <string name="catalog_working">Downloading…</string>
+    <string name="catalog_error">Download failed. Check the connection and try again.</string>
+    <string name="catalog_nothing">Nothing found</string>
     <string name="themes_invalid_name">This name cannot be used</string>
     <string name="themes_error">Could not save the colors</string>
     <string name="themes_hex">Hex color</string>

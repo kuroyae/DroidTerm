@@ -48,6 +48,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     private int mBellSoundId;
 
+    /** Tells whether the font file was replaced while the settings were open. */
+    private long mFontVersion;
+
     private static final String LOG_TAG = "TermuxTerminalSessionActivityClient";
 
     public TermuxTerminalSessionActivityClient(TermuxActivity activity) {
@@ -66,6 +69,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * Should be called when mActivity.onStart() is called
      */
     public void onStart() {
+        if (mFontVersion != fontVersion()) loadFont();
         // The service has connected, but data may have changed since we were last in the foreground.
         // Get the session stored in shared preferences stored by {@link #onStop} if its valid,
         // otherwise get the last session currently running.
@@ -467,7 +471,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void checkForFontAndColors() {
         try {
             File colorsFile = TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE;
-            File fontFile = TermuxConstants.TERMUX_FONT_FILE;
 
             final Properties props = new Properties();
             if (colorsFile.isFile()) {
@@ -482,12 +485,26 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 session.getEmulator().mColors.reset();
             }
             updateBackgroundColor();
-
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
-            mActivity.getTerminalView().setTypeface(newTypeface);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }
+        loadFont();
+    }
+
+    private void loadFont() {
+        File fontFile = TermuxConstants.TERMUX_FONT_FILE;
+        mFontVersion = fontVersion();
+        try {
+            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
+            mActivity.getTerminalView().setTypeface(newTypeface);
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load the font", e);
+        }
+    }
+
+    private static long fontVersion() {
+        File fontFile = TermuxConstants.TERMUX_FONT_FILE;
+        return fontFile.lastModified() * 31 + fontFile.length();
     }
 
     public void updateBackgroundColor() {

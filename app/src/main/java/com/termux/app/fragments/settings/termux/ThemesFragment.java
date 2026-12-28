@@ -1,8 +1,8 @@
 package com.termux.app.fragments.settings.termux;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.os.Bundle;
@@ -10,10 +10,12 @@ import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -24,25 +26,39 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.ChipGroup;
 import com.termux.R;
+import com.termux.app.terminal.Downloader;
 import com.termux.app.terminal.TerminalThemes;
 import com.termux.app.terminal.TerminalThemes.Theme;
+import com.termux.app.terminal.ThemeCardView;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.terminal.TextStyle;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 @Keep
 public final class ThemesFragment extends Fragment {
+    private static final String LOG_TAG = "ThemesFragment";
+
     private interface Change {
         void run() throws IOException;
     }
 
+    private final Adapter adapter = new Adapter();
     private TerminalThemes themes;
     private AlertDialog dialog;
+    private boolean updating;
 
     public ThemesFragment() {
         super(R.layout.terminal_themes);
@@ -50,8 +66,35 @@ public final class ThemesFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, Bundle state) {
-        if (themes == null) themes = new TerminalThemes(requireContext().getAssets());
+        if (themes == null) themes = new TerminalThemes(requireContext());
         view.findViewById(R.id.theme_save).setOnClickListener(v -> askName());
+        View editor = view.findViewById(R.id.theme_editor);
+        view.findViewById(R.id.theme_edit).setOnClickListener(v ->
+            editor.setVisibility(editor.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        ((ChipGroup) view.findViewById(R.id.catalog_source)).setOnCheckedStateChangeListener((group, ids) -> filter());
+        ((ChipGroup) view.findViewById(R.id.theme_tone)).setOnCheckedStateChangeListener((group, ids) -> filter());
+        ((EditText) view.findViewById(R.id.catalog_search)).addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable text) {
+                filter();
+            }
+        });
+        view.findViewById(R.id.catalog_action).setOnClickListener(v -> update());
+        RecyclerView list = view.findViewById(R.id.catalog_list);
+        int columns = Math.max(2, getResources().getConfiguration().screenWidthDp / 190);
+        list.setLayoutManager(new GridLayoutManager(requireContext(), columns));
+        list.setAdapter(adapter);
+        loadOnline();
+    }
+
+    /** Read the themes downloaded earlier without holding up the screen. */
+    private void loadOnline() {
+        TerminalThemes source = themes;
+        Downloader.LOCAL.execute(() -> {
+            source.online();
+            Downloader.MAIN.post(this::refresh);
+        });
     }
 
     @Override
@@ -70,6 +113,7 @@ public final class ThemesFragment extends Fragment {
 
     void use(TerminalThemes themes) {
         this.themes = themes;
+        loadOnline();
         refresh();
     }
 
@@ -77,99 +121,125 @@ public final class ThemesFragment extends Fragment {
         try {
             change.run();
         } catch (IOException e) {
-            Logger.logStackTraceWithMessage("ThemesFragment", "Failed to change the colors", e);
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to change the colors", e);
             Toast.makeText(requireContext(), R.string.themes_error, Toast.LENGTH_SHORT).show();
         }
         refresh();
     }
 
+    private void update() {
+        if (updating) return;
+        updating = true;
+        filter();
+        TerminalThemes source = themes;
+        Context app = requireContext().getApplicationContext();
+        Downloader.NETWORK.execute(() -> {
+            boolean done = false;
+            try {
+                source.update();
+                done = true;
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Failed to download themes", e);
+            }
+            boolean success = done;
+            Downloader.MAIN.post(() -> {
+                updating = false;
+                if (!success) Toast.makeText(app, R.string.catalog_error, Toast.LENGTH_LONG).show();
+                refresh();
+            });
+        });
+    }
+
     private void refresh() {
         View view = getView();
         if (view == null) return;
-        List<Theme> all = themes.list();
-        Theme active = themes.active(all);
+        Theme active = themes.active(false);
         int[] colors = themes.colors();
-
         ((TextView) view.findViewById(R.id.theme_name)).setText(
             active == null ? getString(R.string.themes_unsaved) : active.name);
-        view.findViewById(R.id.theme_save).setEnabled(active == null);
+        view.findViewById(R.id.theme_save).setEnabled(active == null || active.isOnline());
         TextView preview = view.findViewById(R.id.theme_preview);
         preview.setBackground(shape(colors[TextStyle.COLOR_INDEX_BACKGROUND], 12, outline(colors), 1));
         preview.setTextColor(colors[TextStyle.COLOR_INDEX_FOREGROUND]);
         preview.setText(sample(colors));
         showColors(view.findViewById(R.id.theme_colors), colors);
-
-        LinearLayout list = view.findViewById(R.id.theme_list);
-        list.removeAllViews();
-        addSection(list, R.string.themes_saved, all, active, theme -> theme.isSaved());
-        addSection(list, R.string.themes_dark, all, active, theme -> !theme.isSaved() && !theme.isLight());
-        addSection(list, R.string.themes_light, all, active, theme -> !theme.isSaved() && theme.isLight());
+        adapter.colors = colors;
+        filter();
     }
 
-    private interface Filter {
-        boolean accepts(Theme theme);
-    }
-
-    private void addSection(LinearLayout list, int title, List<Theme> all, Theme active, Filter filter) {
-        boolean empty = true;
+    /** Show the themes that match the chips and the search. */
+    private void filter() {
+        View view = getView();
+        if (view == null) return;
+        boolean online = ((ChipGroup) view.findViewById(R.id.catalog_source)).getCheckedChipId() == R.id.catalog_online;
+        int tone = ((ChipGroup) view.findViewById(R.id.theme_tone)).getCheckedChipId();
+        String query = ((EditText) view.findViewById(R.id.catalog_search)).getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<Theme> all = !online ? themes.list() : themes.isOnlineLoaded() ? themes.online() : Collections.emptyList();
+        List<Theme> shown = new ArrayList<>();
+        boolean saved = false;
         for (Theme theme : all) {
-            if (!filter.accepts(theme)) continue;
-            if (empty) {
-                TextView header = new TextView(requireContext());
-                header.setText(title);
-                header.setTypeface(Typeface.DEFAULT_BOLD);
-                header.setPadding(0, dp(24), 0, dp(4));
-                list.addView(header);
-                if (title == R.string.themes_saved) {
-                    TextView summary = new TextView(requireContext());
-                    summary.setText(R.string.themes_saved_summary);
-                    list.addView(summary);
-                }
-            }
-            empty = false;
-            list.addView(row(theme, theme == active));
+            saved |= theme.isSaved();
+            if (tone == R.id.theme_dark && theme.isLight() || tone == R.id.theme_light && !theme.isLight()) continue;
+            if (theme.name.toLowerCase(Locale.ROOT).contains(query)) shown.add(theme);
+        }
+        // Your own themes come first.
+        if (saved) Collections.sort(shown, (a, b) -> Boolean.compare(b.isSaved(), a.isSaved()));
+        adapter.show(shown);
+
+        TextView status = view.findViewById(R.id.catalog_status);
+        TextView action = view.findViewById(R.id.catalog_action);
+        action.setVisibility(online ? View.VISIBLE : View.GONE);
+        action.setEnabled(!updating);
+        action.setText(all.isEmpty() ? R.string.catalog_download : R.string.catalog_update);
+        if (online && updating) status.setText(R.string.catalog_working);
+        else if (online && all.isEmpty()) status.setText(R.string.themes_online_empty);
+        else if (shown.isEmpty()) status.setText(R.string.catalog_nothing);
+        else if (online) status.setText(getString(R.string.themes_online_status, shown.size(),
+            DateFormat.getDateFormat(requireContext()).format(new Date(themes.updated()))));
+        else status.setText(saved ? getString(R.string.themes_saved_summary) : "");
+    }
+
+    private static final class Holder extends RecyclerView.ViewHolder {
+        Holder(View view) {
+            super(view);
         }
     }
 
     /** Each theme is shown in its own colors. */
-    private View row(Theme theme, boolean active) {
-        int[] colors = theme.colors;
-        int foreground = colors[TextStyle.COLOR_INDEX_FOREGROUND];
-        LinearLayout row = new LinearLayout(requireContext());
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(52));
-        row.setPadding(dp(16), dp(8), dp(16), dp(8));
-        row.setBackground(shape(colors[TextStyle.COLOR_INDEX_BACKGROUND], 12,
-            active ? colors[4] : outline(colors), active ? 3 : 1));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(8);
-        row.setLayoutParams(params);
+    private final class Adapter extends RecyclerView.Adapter<Holder> {
+        private List<Theme> shown = Collections.emptyList();
+        private int[] colors;
 
-        TextView name = new TextView(requireContext());
-        name.setText(active ? "✓ " + theme.name : theme.name);
-        name.setTextColor(foreground);
-        name.setTextSize(15);
-        row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        for (int i = 1; i <= 6; i++) {
-            View dot = new View(requireContext());
-            dot.setBackground(shape(colors[i], 7, 0, 0));
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(14), dp(14));
-            size.setMarginStart(dp(5));
-            row.addView(dot, size);
+        void show(List<Theme> themes) {
+            shown = themes;
+            notifyDataSetChanged();
         }
 
-        row.setSelected(active);
-        row.setContentDescription(theme.name);
-        row.setOnClickListener(v -> change(() -> themes.apply(theme)));
-        if (theme.isSaved()) row.setOnLongClickListener(v -> {
-            show(new AlertDialog.Builder(requireContext())
-                .setMessage(getString(R.string.themes_delete, theme.name))
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.themes_delete_confirm, (d, which) -> change(() -> themes.delete(theme))));
-            return true;
-        });
-        return row;
+        @Override public int getItemCount() {
+            return shown.size();
+        }
+
+        @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            ThemeCardView card = new ThemeCardView(parent.getContext());
+            card.setLayoutParams(new RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            return new Holder(card);
+        }
+
+        @Override public void onBindViewHolder(@NonNull Holder holder, int position) {
+            Theme theme = shown.get(position);
+            ThemeCardView card = (ThemeCardView) holder.itemView;
+            card.bind(theme, Arrays.equals(theme.colors, colors));
+            card.setOnClickListener(v -> change(() -> themes.apply(theme)));
+            card.setOnLongClickListener(!theme.isSaved() ? null : v -> {
+                ThemesFragment.this.show(new AlertDialog.Builder(requireContext())
+                    .setMessage(getString(R.string.themes_delete, theme.name))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.themes_delete_confirm, (d, which) -> change(() -> themes.delete(theme))));
+                return true;
+            });
+            card.setLongClickable(theme.isSaved());
+        }
     }
 
     private void showColors(LinearLayout container, int[] colors) {
@@ -255,7 +325,8 @@ public final class ThemesFragment extends Fragment {
     }
 
     private void askName() {
-        TextInputDialogUtils.textInput(requireActivity(), R.string.themes_save_title, null,
+        Theme active = themes.active(false);
+        TextInputDialogUtils.textInput(requireActivity(), R.string.themes_save_title, active == null ? null : active.name,
             R.string.themes_save_confirm, text -> {
                 String name = text.trim();
                 if (!TerminalThemes.isValidName(name)) {
@@ -281,8 +352,6 @@ public final class ThemesFragment extends Fragment {
         SpannableStringBuilder text = new SpannableStringBuilder();
         add(text, "~/project ", colors[4]);
         add(text, "main\n", colors[5]);
-        add(text, "❯ ", colors[2]);
-        text.append("ls\n");
         add(text, "src  ", colors[12]);
         add(text, "build.sh  ", colors[10]);
         text.append("README.md\n");

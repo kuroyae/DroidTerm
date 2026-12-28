@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import android.content.Context;
 import android.content.res.AssetManager;
 
 import com.termux.shared.termux.TermuxConstants;
@@ -9,6 +10,9 @@ import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
+
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -21,9 +25,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.zip.GZIPInputStream;
 
 /**
  * The colors in colors.properties are the only source of truth, so that scripts and Termux:Styling keep
@@ -31,6 +37,10 @@ import java.util.Properties;
  */
 public final class TerminalThemes {
     private static final String SUFFIX = ".properties";
+    /** More than a thousand themes in our own format, in less than 200 KB. */
+    private static final String ONLINE =
+        "https://github.com/mbadolato/iTerm2-Color-Schemes/releases/latest/download/termux-themes.tgz";
+    private static final int MAX_ARCHIVE = 8 << 20, MAX_THEME = 1 << 16, MAX_THEMES = 10000;
 
     public static final class Theme {
         public final String name;
@@ -38,14 +48,21 @@ public final class TerminalThemes {
         public final int[] colors;
         /** Null for the default theme, which needs no file. */
         private final byte[] data;
-        /** Null for bundled themes. */
+        /** Null for bundled and online themes. */
         private final File file;
+        private final boolean online;
 
-        private Theme(String name, int[] colors, byte[] data, File file) {
+        private Theme(String name, int[] colors, byte[] data, File file, boolean online) {
             this.name = name;
             this.colors = colors;
             this.data = data;
             this.file = file;
+            this.online = online;
+        }
+
+        /** Only known from the downloaded collection, which may change. */
+        public boolean isOnline() {
+            return online;
         }
 
         public boolean isSaved() {
@@ -57,29 +74,33 @@ public final class TerminalThemes {
         }
     }
 
-    private final File current, directory;
+    private final File current, directory, archive;
     private final List<Theme> bundled;
+    /** Null until it is read. */
+    private volatile List<Theme> online;
 
-    public TerminalThemes(AssetManager assets) {
+    public TerminalThemes(Context context) {
         this(TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE,
-            new File(TermuxConstants.TERMUX_DATA_HOME_DIR_PATH, "themes"), bundled(assets));
+            new File(TermuxConstants.TERMUX_DATA_HOME_DIR_PATH, "themes"),
+            new File(context.getNoBackupFilesDir(), "terminal-themes.tgz"), bundled(context.getAssets()));
     }
 
-    TerminalThemes(File current, File directory, List<Theme> bundled) {
+    private TerminalThemes(File current, File directory, File archive, List<Theme> bundled) {
         this.current = current;
         this.directory = directory;
+        this.archive = archive;
         this.bundled = bundled;
     }
 
     /** For tests, which cannot write to the home directory. */
     public static TerminalThemes in(File directory, AssetManager assets) {
         return new TerminalThemes(new File(directory, "colors.properties"), new File(directory, "themes"),
-            bundled(assets));
+            new File(directory, "online.tgz"), bundled(assets));
     }
 
     private static List<Theme> bundled(AssetManager assets) {
         List<Theme> themes = new ArrayList<>();
-        themes.add(new Theme("DroidTerm", new TerminalColorScheme().mDefaultColors, null, null));
+        themes.add(new Theme("DroidTerm", new TerminalColorScheme().mDefaultColors, null, null, false));
         try {
             String[] files = assets.list("themes");
             if (files == null) return themes;
@@ -90,7 +111,7 @@ public final class TerminalThemes {
                     data = read(in);
                 }
                 int[] colors = parse(data);
-                if (colors != null) themes.add(new Theme(title(data), colors, data, null));
+                if (colors != null) themes.add(new Theme(title(data), colors, data, null, false));
             }
         } catch (IOException e) {
             // The default theme is always there.
@@ -115,17 +136,82 @@ public final class TerminalThemes {
             int[] colors = data == null ? null : parse(data);
             if (colors == null || find(bundled, colors) != null) continue;
             String name = file.getName();
-            themes.add(new Theme(name.substring(0, name.length() - SUFFIX.length()), colors, data, file));
+            themes.add(new Theme(name.substring(0, name.length() - SUFFIX.length()), colors, data, file, false));
         }
         return themes;
     }
 
-    /** The theme in use, or null if the colors were changed by hand and not saved. */
-    public Theme active(List<Theme> themes) {
+    /** The downloaded collection, or an empty list. Reading it for the first time takes a moment. */
+    public synchronized List<Theme> online() {
+        if (online == null) {
+            List<Theme> themes = Collections.emptyList();
+            if (archive.isFile()) {
+                try {
+                    themes = readArchive(archive);
+                } catch (IOException e) {
+                    // It can be downloaded again.
+                }
+            }
+            online = themes;
+        }
+        return online;
+    }
+
+    public boolean isOnlineLoaded() {
+        return online != null;
+    }
+
+    /** When the collection was downloaded, or 0. */
+    public long updated() {
+        return archive.lastModified();
+    }
+
+    /** Download the collection. The old one stays if that fails. */
+    public void update() throws IOException {
+        File temp = new File(archive.getPath() + ".tmp");
+        try {
+            Downloader.fetch(ONLINE, temp, MAX_ARCHIVE, null);
+            List<Theme> themes = readArchive(temp);
+            if (themes.isEmpty()) throw new IOException("No themes found");
+            synchronized (this) {
+                if (!temp.renameTo(archive)) throw new IOException("Cannot write " + archive);
+                online = themes;
+            }
+        } finally {
+            temp.delete();
+        }
+    }
+
+    private static List<Theme> readArchive(File file) throws IOException {
+        List<Theme> themes = new ArrayList<>();
+        try (TarArchiveInputStream tar = new TarArchiveInputStream(new GZIPInputStream(new FileInputStream(file)))) {
+            for (TarArchiveEntry entry; (entry = tar.getNextEntry()) != null && themes.size() < MAX_THEMES; ) {
+                String name = entry.getName().substring(entry.getName().lastIndexOf('/') + 1);
+                if (!entry.isFile() || !name.endsWith(SUFFIX) || entry.getSize() > MAX_THEME) continue;
+                name = name.substring(0, name.length() - SUFFIX.length());
+                byte[] data = read(tar);
+                int[] colors = isValidName(name) ? parse(data) : null;
+                if (colors != null) themes.add(new Theme(name, colors, data, null, true));
+            }
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e);
+        }
+        Collections.sort(themes, (a, b) -> a.name.compareToIgnoreCase(b.name));
+        return themes;
+    }
+
+    /**
+     * The theme in use, or null if the colors were changed by hand and not saved.
+     *
+     * @param wait Whether to read the downloaded collection first if needed.
+     */
+    public Theme active(boolean wait) {
         if (!current.exists()) return bundled.get(0);
         byte[] data = read(current);
         int[] colors = data == null ? null : parse(data);
-        return colors == null ? null : find(themes, colors);
+        if (colors == null) return null;
+        Theme theme = find(list(), colors);
+        return theme == null && (wait || online != null) ? find(online(), colors) : theme;
     }
 
     /** A copy of the colors in use. */
@@ -137,7 +223,7 @@ public final class TerminalThemes {
 
     public void apply(Theme theme) throws IOException {
         // Colors changed by hand exist nowhere else.
-        if (active(list()) == null) keepCurrent();
+        if (active(true) == null) keepCurrent();
         if (theme.data != null) write(current.getCanonicalFile(), theme.data);
         else if (current.exists() && !current.delete()) throw new IOException("Cannot delete " + current);
         show(theme.colors);
@@ -263,7 +349,7 @@ public final class TerminalThemes {
     /** Replace the file in one step, so that a full disk cannot leave half of it. */
     private static void write(File file, byte[] data) throws IOException {
         File parent = file.getParentFile();
-        if (parent == null || !parent.isDirectory() && !parent.mkdirs()) throw new IOException("No directory for " + file);
+        Downloader.makeDirectory(parent);
         File temp = new File(parent, "." + file.getName() + ".tmp");
         try {
             try (FileOutputStream out = new FileOutputStream(temp)) {

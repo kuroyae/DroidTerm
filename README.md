@@ -56,9 +56,19 @@ The trail works with block, bar, and underline cursors. It disappears when you s
 
 Open **Settings → Termux → Terminal View → Color theme** and tap a theme. It applies to every open session.
 
-Tap any of the colors above the list to change it, with sliders or a hex code. **Save as theme** keeps the result under a name in `~/.termux/themes`, next to any `.properties` themes you put there yourself. Hold a saved theme to delete it. If you switch themes without saving, your colors are kept there as `custom`.
+**Online** offers more than 1,000 themes from [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes) in one download of about 200 KB. They then work offline.
+
+**Edit colors** changes single colors with sliders or a hex code. **Save** keeps the result in `~/.termux/themes`, next to any `.properties` themes you put there yourself. Hold one of your own themes to delete it. If you switch themes without saving, your colors are kept there as `custom`.
 
 The colors in use are always in `~/.termux/colors.properties`, so scripts that change this file still work.
+
+## Fonts
+
+**Settings → Termux → Terminal View → Font** changes the font and its size. **Online** lists programming fonts from [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), which include icons. Tap one to download and use it, and tap again to cancel. **Add file** imports a TTF or OTF file from your device.
+
+Fonts are kept in `~/.termux/fonts`, and the one in use is copied to `~/.termux/font.ttf`. The list points out fonts that lack Vietnamese letters once they are installed.
+
+DroidTerm contacts GitHub only when you tap **Download**, **Update** or a font.
 
 ## Terminal background
 
