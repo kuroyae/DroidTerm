@@ -3,8 +3,6 @@ package com.termux.app;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -12,16 +10,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.graphics.PixelFormat;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.view.ContextMenu;
-import android.view.ContextMenu.ContextMenuInfo;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -29,6 +24,7 @@ import android.widget.EditText;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.terminal.TermuxActivityRootView;
@@ -179,23 +175,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private boolean mShowsSystemWallpaper;
 
-    private static final int CONTEXT_MENU_SELECT_URL_ID = 0;
-    private static final int CONTEXT_MENU_SHARE_TRANSCRIPT_ID = 1;
-    private static final int CONTEXT_MENU_SHARE_SELECTED_TEXT = 10;
-    private static final int CONTEXT_MENU_AUTOFILL_USERNAME = 11;
-    private static final int CONTEXT_MENU_AUTOFILL_PASSWORD = 2;
-    private static final int CONTEXT_MENU_RESET_TERMINAL_ID = 3;
-    private static final int CONTEXT_MENU_KILL_PROCESS_ID = 4;
-    private static final int CONTEXT_MENU_STYLING_ID = 5;
-    private static final int CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON = 6;
-    private static final int CONTEXT_MENU_HELP_ID = 7;
-    private static final int CONTEXT_MENU_SETTINGS_ID = 8;
-    private static final int CONTEXT_MENU_REPORT_ID = 9;
-    private static final int CONTEXT_MENU_KEYBOARD_ID = 12;
-    private static final int CONTEXT_MENU_TOOLBAR_ID = 13;
-    private static final int CONTEXT_MENU_TABS_ID = 14;
-    private static final int CONTEXT_MENU_OVERVIEW_ID = 15;
-    private static final int CONTEXT_MENU_WINDOW_ID = 16;
+    private TerminalActions actions;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -262,7 +242,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mSessionTabs = new SessionTabs(this, savedInstanceState);
 
-        registerForContextMenu(mTerminalView);
+        mTerminalView.setContextMenuAction(this::showTerminalActions);
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
 
@@ -364,6 +344,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        if (actions != null) actions.dismiss();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -673,33 +654,56 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    @Override
-    public void onCreateContextMenu(ContextMenu menu, View v, ContextMenuInfo menuInfo) {
-        TerminalSession currentSession = getCurrentSession();
-        if (currentSession == null) return;
+    private void showTerminalActions() {
+        TerminalSession session = getCurrentSession();
+        if (session == null || actions != null || isFinishing()) return;
 
-        boolean autoFillEnabled = mTerminalView.isAutoFillEnabled();
+        TerminalActions sheet = new TerminalActions(this);
+        actions = sheet;
+        sheet.setOnDismissListener(dialog -> {
+            mTerminalView.unsetStoredSelectedText();
+            actions = null;
+        });
 
-        menu.add(Menu.NONE, CONTEXT_MENU_SELECT_URL_ID, Menu.NONE, R.string.action_select_url);
-        menu.add(Menu.NONE, CONTEXT_MENU_SHARE_TRANSCRIPT_ID, Menu.NONE, R.string.action_share_transcript);
+        sheet.section(R.string.actions_session);
+        sheet.add(R.drawable.ic_ui_keyboard, R.string.action_toggle_soft_keyboard,
+            mTermuxTerminalViewClient::onToggleSoftKeyboardRequest);
+        sheet.add(R.drawable.ic_ui_grid, R.string.action_toggle_overview, this::toggleOverview);
+        sheet.add(R.drawable.ic_ui_window, R.string.window_open,
+            () -> mTermuxTerminalSessionActivityClient.openInWindow(session));
+        sheet.add(R.drawable.ic_ui_palette, R.string.actions_appearance,
+            () -> startActivity(SettingsActivity.appearanceIntent(this)));
+        sheet.add(R.drawable.ic_ui_settings, R.string.action_open_settings, this::openSettings);
+
+        sheet.section(R.string.actions_text);
         if (!DataUtils.isNullOrEmpty(mTerminalView.getStoredSelectedText()))
-            menu.add(Menu.NONE, CONTEXT_MENU_SHARE_SELECTED_TEXT, Menu.NONE, R.string.action_share_selected_text);
-        if (autoFillEnabled)
-            menu.add(Menu.NONE, CONTEXT_MENU_AUTOFILL_USERNAME, Menu.NONE, R.string.action_autofill_username);
-        if (autoFillEnabled)
-            menu.add(Menu.NONE, CONTEXT_MENU_AUTOFILL_PASSWORD, Menu.NONE, R.string.action_autofill_password);
-        menu.add(Menu.NONE, CONTEXT_MENU_RESET_TERMINAL_ID, Menu.NONE, R.string.action_reset_terminal);
-        menu.add(Menu.NONE, CONTEXT_MENU_KILL_PROCESS_ID, Menu.NONE, getResources().getString(R.string.action_kill_process, getCurrentSession().getPid())).setEnabled(currentSession.isRunning());
-        menu.add(Menu.NONE, CONTEXT_MENU_KEYBOARD_ID, Menu.NONE, R.string.action_toggle_soft_keyboard);
-        menu.add(Menu.NONE, CONTEXT_MENU_TOOLBAR_ID, Menu.NONE, R.string.action_toggle_toolbar);
-        menu.add(Menu.NONE, CONTEXT_MENU_TABS_ID, Menu.NONE, R.string.action_toggle_tabs);
-        menu.add(Menu.NONE, CONTEXT_MENU_OVERVIEW_ID, Menu.NONE, R.string.action_toggle_overview);
-        menu.add(Menu.NONE, CONTEXT_MENU_WINDOW_ID, Menu.NONE, R.string.window_open);
-        menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
-        menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
-        menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
-        menu.add(Menu.NONE, CONTEXT_MENU_SETTINGS_ID, Menu.NONE, R.string.action_open_settings);
-        menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
+            sheet.add(R.drawable.ic_ui_share, R.string.action_share_selected_text,
+                mTermuxTerminalViewClient::shareSelectedText);
+        sheet.add(R.drawable.ic_ui_link, R.string.action_select_url, mTermuxTerminalViewClient::showUrlSelection);
+        sheet.add(R.drawable.ic_ui_share, R.string.action_share_transcript,
+            mTermuxTerminalViewClient::shareSessionTranscript);
+        if (mTerminalView.isAutoFillEnabled()) {
+            sheet.add(R.drawable.ic_ui_user, R.string.action_autofill_username, mTerminalView::requestAutoFillUsername);
+            sheet.add(R.drawable.ic_ui_key, R.string.action_autofill_password, mTerminalView::requestAutoFillPassword);
+        }
+
+        sheet.section(R.string.actions_display);
+        sheet.add(R.drawable.ic_ui_toolbar, R.string.action_toggle_toolbar, this::toggleTerminalToolbar);
+        sheet.add(R.drawable.ic_ui_tabs, R.string.action_toggle_tabs, this::toggleSessionTabs);
+        sheet.check(R.drawable.ic_ui_screen, R.string.action_toggle_keep_screen_on,
+            mPreferences.shouldKeepScreenOn(), this::toggleKeepScreenOn);
+
+        sheet.section(R.string.actions_support);
+        sheet.add(R.drawable.ic_ui_info, R.string.action_open_help,
+            () -> startActivity(new Intent(this, HelpActivity.class)));
+        sheet.add(R.drawable.ic_ui_report, R.string.action_report_issue,
+            mTermuxTerminalViewClient::reportIssueFromTranscript);
+
+        sheet.section(R.string.actions_process);
+        sheet.add(R.drawable.ic_ui_reset, R.string.action_reset_terminal, () -> onResetTerminalSession(session));
+        sheet.destructive(R.drawable.ic_ui_stop, getString(R.string.action_kill_process, session.getPid()),
+            session.isRunning(), () -> showKillSessionDialog(session));
+        sheet.show();
     }
 
     /** Hook system menu to show context menu instead. */
@@ -709,85 +713,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
-    @Override
-    public boolean onContextItemSelected(MenuItem item) {
-        TerminalSession session = getCurrentSession();
-
-        switch (item.getItemId()) {
-            case CONTEXT_MENU_SELECT_URL_ID:
-                mTermuxTerminalViewClient.showUrlSelection();
-                return true;
-            case CONTEXT_MENU_SHARE_TRANSCRIPT_ID:
-                mTermuxTerminalViewClient.shareSessionTranscript();
-                return true;
-            case CONTEXT_MENU_SHARE_SELECTED_TEXT:
-                mTermuxTerminalViewClient.shareSelectedText();
-                return true;
-            case CONTEXT_MENU_AUTOFILL_USERNAME:
-                mTerminalView.requestAutoFillUsername();
-                return true;
-            case CONTEXT_MENU_AUTOFILL_PASSWORD:
-                mTerminalView.requestAutoFillPassword();
-                return true;
-            case CONTEXT_MENU_RESET_TERMINAL_ID:
-                onResetTerminalSession(session);
-                return true;
-            case CONTEXT_MENU_KILL_PROCESS_ID:
-                showKillSessionDialog(session);
-                return true;
-            case CONTEXT_MENU_KEYBOARD_ID:
-                mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
-                return true;
-            case CONTEXT_MENU_TOOLBAR_ID:
-                toggleTerminalToolbar();
-                return true;
-            case CONTEXT_MENU_TABS_ID:
-                toggleSessionTabs();
-                return true;
-            case CONTEXT_MENU_OVERVIEW_ID:
-                toggleOverview();
-                return true;
-            case CONTEXT_MENU_WINDOW_ID:
-                mTermuxTerminalSessionActivityClient.openInWindow(session);
-                return true;
-            case CONTEXT_MENU_STYLING_ID:
-                showStylingDialog();
-                return true;
-            case CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON:
-                toggleKeepScreenOn();
-                return true;
-            case CONTEXT_MENU_HELP_ID:
-                ActivityUtils.startActivity(this, new Intent(this, HelpActivity.class));
-                return true;
-            case CONTEXT_MENU_SETTINGS_ID:
-                openSettings();
-                return true;
-            case CONTEXT_MENU_REPORT_ID:
-                mTermuxTerminalViewClient.reportIssueFromTranscript();
-                return true;
-            default:
-                return super.onContextItemSelected(item);
-        }
-    }
-
-    @Override
-    public void onContextMenuClosed(Menu menu) {
-        super.onContextMenuClosed(menu);
-        // onContextMenuClosed() is triggered twice if back button is pressed to dismiss instead of tap for some reason
-        mTerminalView.onContextMenuClosed(menu);
-    }
-
     private void showKillSessionDialog(TerminalSession session) {
         if (session == null) return;
 
-        final AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setIcon(android.R.drawable.ic_dialog_alert);
+        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(new ContextThemeWrapper(this, R.style.DroidSettings));
+        b.setIcon(R.drawable.ic_ui_stop);
         b.setMessage(R.string.title_confirm_kill_process);
-        b.setPositiveButton(android.R.string.yes, (dialog, id) -> {
+        b.setPositiveButton(R.string.actions_kill, (dialog, id) -> {
             dialog.dismiss();
             session.finishIfRunning();
         });
-        b.setNegativeButton(android.R.string.no, null);
+        b.setNegativeButton(android.R.string.cancel, null);
         b.show();
     }
 
@@ -801,20 +737,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    private void showStylingDialog() {
-        Intent stylingIntent = new Intent();
-        stylingIntent.setClassName(TermuxConstants.TERMUX_STYLING_PACKAGE_NAME, TermuxConstants.TERMUX_STYLING_APP.TERMUX_STYLING_ACTIVITY_NAME);
-        try {
-            startActivity(stylingIntent);
-        } catch (ActivityNotFoundException | IllegalArgumentException e) {
-            // The startActivity() call is not documented to throw IllegalArgumentException.
-            // However, crash reporting shows that it sometimes does, so catch it here.
-            new AlertDialog.Builder(this).setMessage(getString(R.string.error_styling_not_installed))
-                .setPositiveButton(R.string.action_styling_install,
-                    (dialog, which) -> ActivityUtils.startActivity(this, new Intent(Intent.ACTION_VIEW, Uri.parse(TermuxConstants.TERMUX_STYLING_FDROID_PACKAGE_URL))))
-                .setNegativeButton(android.R.string.cancel, null).show();
-        }
-    }
     private void toggleKeepScreenOn() {
         if (mTerminalView.getKeepScreenOn()) {
             mTerminalView.setKeepScreenOn(false);

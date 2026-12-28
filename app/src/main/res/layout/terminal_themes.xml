@@ -107,14 +107,14 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@id/catalog_installed"
-                            style="@style/Widget.MaterialComponents.Chip.Choice"
+                            style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/catalog_installed" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/catalog_online"
-                            style="@style/Widget.MaterialComponents.Chip.Choice"
+                            style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/catalog_online" />
@@ -130,14 +130,14 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/theme_dark"
-                            style="@style/Widget.MaterialComponents.Chip.Choice"
+                            style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/themes_dark" />
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/theme_light"
-                            style="@style/Widget.MaterialComponents.Chip.Choice"
+                            style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/themes_light" />
@@ -146,6 +146,10 @@
             </HorizontalScrollView>
 
             <EditText
+                android:background="@drawable/ui_field"
+                android:padding="12dp"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_ui_search"
                 android:id="@+id/catalog_search"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

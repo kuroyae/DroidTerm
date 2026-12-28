@@ -1,7 +1,7 @@
 <com.termux.app.terminal.SessionTabBar xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/session_tabs"
     android:layout_width="match_parent"
-    android:layout_height="30dp"
+    android:layout_height="36dp"
     android:clickable="true"
     android:orientation="horizontal"
     android:layoutDirection="ltr"
@@ -24,16 +24,16 @@
 
     <ImageButton
         android:id="@+id/session_add"
-        android:layout_width="36dp"
-        android:layout_height="30dp"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
         android:background="?android:attr/selectableItemBackground"
         android:contentDescription="@string/action_new_session"
         android:src="@drawable/ic_tab_add" />
 
     <ImageButton
         android:id="@+id/session_hide"
-        android:layout_width="36dp"
-        android:layout_height="30dp"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
         android:background="?android:attr/selectableItemBackground"
         android:contentDescription="@string/tab_hide"
         android:src="@drawable/ic_tab_hide" />

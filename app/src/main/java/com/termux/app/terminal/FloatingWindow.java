@@ -78,7 +78,7 @@ public final class FloatingWindow extends FrameLayout {
     private final InputMethodManager keyboard;
     private final TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
     private final WindowManager.LayoutParams params = new WindowManager.LayoutParams();
-    private final FloatingBounds bounds = new FloatingBounds(dp(170), dp(130), dp(36));
+    private final FloatingBounds bounds = new FloatingBounds(dp(170), dp(130), getResources().getDimensionPixelSize(R.dimen.floating_title_height));
     /** What the system was told last. */
     private final WindowManager.LayoutParams applied = new WindowManager.LayoutParams();
     /** How far x, y, width and height still are from the bounds, in units of 1000 dp. */
@@ -211,7 +211,7 @@ public final class FloatingWindow extends FrameLayout {
             for (int i = 0; i < 4; i++) offsets[i].value = (from[i] - to[i]) / (float) dp(1000);
             // Nothing is laid out yet, so work out the final size of the terminal.
             int keys = toolbar.getVisibility() == VISIBLE ? toolbar.getLayoutParams().height : 0;
-            terminal.holdSize(to[2] - 2 * dp(8), to[3] - dp(36) - keys);
+            terminal.holdSize(to[2] - 2 * dp(8), to[3] - getResources().getDimensionPixelSize(R.dimen.floating_title_height) - keys);
             staged = true;
             updateFrame();
         }

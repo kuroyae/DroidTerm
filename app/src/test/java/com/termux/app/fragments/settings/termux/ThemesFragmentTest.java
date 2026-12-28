@@ -1,6 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.app.Application;
 import android.view.View;
 import android.widget.EditText;

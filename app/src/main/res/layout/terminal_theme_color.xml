@@ -15,6 +15,9 @@
             android:layout_height="56dp" />
 
         <EditText
+                android:background="@drawable/ui_field"
+                android:padding="12dp"
+                android:drawablePadding="12dp"
             android:id="@+id/color_hex"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

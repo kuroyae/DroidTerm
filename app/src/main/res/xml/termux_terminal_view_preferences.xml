@@ -5,16 +5,19 @@
         app:title="@string/termux_terminal_view_view_header">
 
         <Preference
+            app:icon="@drawable/ic_ui_palette"
             app:title="@string/themes_title"
             app:summary="@string/themes_summary"
             app:fragment="com.termux.app.fragments.settings.termux.ThemesFragment" />
 
         <Preference
+            app:icon="@drawable/ic_ui_font"
             app:title="@string/fonts_title"
             app:summary="@string/fonts_summary"
             app:fragment="com.termux.app.fragments.settings.termux.FontsFragment" />
 
         <Preference
+            app:icon="@drawable/ic_ui_image"
             app:title="@string/background_title"
             app:summary="@string/background_summary"
             app:fragment="com.termux.app.fragments.settings.termux.BackgroundFragment" />

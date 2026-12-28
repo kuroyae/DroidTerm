@@ -1,55 +1,79 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        app:key="termux"
-        app:title="@string/termux_preferences_title"
-        app:summary="@string/termux_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
+    <PreferenceCategory app:title="@string/actions_appearance">
+        <Preference
+            app:icon="@drawable/ic_ui_palette"
+            app:title="@string/themes_title"
+            app:summary="@string/themes_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.ThemesFragment" />
 
-    <Preference
-        app:key="backup_restore"
-        app:title="@string/backup_title"
-        app:summary="@string/backup_summary"
-        app:fragment="com.termux.app.backup.BackupFragment"/>
+        <Preference
+            app:icon="@drawable/ic_ui_font"
+            app:title="@string/fonts_title"
+            app:summary="@string/fonts_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.FontsFragment" />
 
-    <Preference
-        app:key="termux_api"
-        app:title="@string/termux_api_preferences_title"
-        app:summary="@string/termux_api_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
+        <Preference
+            app:icon="@drawable/ic_ui_image"
+            app:title="@string/background_title"
+            app:summary="@string/background_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.BackgroundFragment" />
+    </PreferenceCategory>
 
-    <Preference
-        app:key="termux_float"
-        app:title="@string/termux_float_preferences_title"
-        app:summary="@string/termux_float_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxFloatPreferencesFragment"/>
+    <PreferenceCategory app:title="@string/actions_system">
+        <Preference
+            app:key="termux"
+            app:icon="@drawable/ic_ui_settings"
+            app:title="@string/termux_preferences_title"
+            app:summary="@string/termux_preferences_summary"
+            app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
 
-    <Preference
-        app:key="termux_tasker"
-        app:title="@string/termux_tasker_preferences_title"
-        app:summary="@string/termux_tasker_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxTaskerPreferencesFragment"/>
+        <Preference
+            app:key="backup_restore"
+            app:icon="@drawable/ic_ui_backup"
+            app:title="@string/backup_title"
+            app:summary="@string/backup_summary"
+            app:fragment="com.termux.app.backup.BackupFragment"/>
 
-    <Preference
-        app:key="termux_widget"
-        app:title="@string/termux_widget_preferences_title"
-        app:summary="@string/termux_widget_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
+        <Preference
+            app:key="termux_api"
+            app:title="@string/termux_api_preferences_title"
+            app:summary="@string/termux_api_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
 
-    <Preference
-        app:key="about"
-        app:title="@string/about_preference_title"
-        app:persistent="false"/>
-    <!-- app:layout="@layout/preference_markdown_text" -->
+        <Preference
+            app:key="termux_float"
+            app:title="@string/termux_float_preferences_title"
+            app:summary="@string/termux_float_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxFloatPreferencesFragment"/>
 
-    <Preference
-        app:key="donate"
-        app:title="@string/donate_preference_title"
-        app:persistent="false"
-        app:isPreferenceVisible="false"/>
+        <Preference
+            app:key="termux_tasker"
+            app:title="@string/termux_tasker_preferences_title"
+            app:summary="@string/termux_tasker_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxTaskerPreferencesFragment"/>
 
+        <Preference
+            app:key="termux_widget"
+            app:title="@string/termux_widget_preferences_title"
+            app:summary="@string/termux_widget_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
+
+        <Preference
+            app:key="about"
+            app:icon="@drawable/ic_ui_info"
+            app:title="@string/about_preference_title"
+            app:persistent="false"/>
+        <!-- app:layout="@layout/preference_markdown_text" -->
+
+        <Preference
+            app:key="donate"
+            app:title="@string/donate_preference_title"
+            app:persistent="false"
+            app:isPreferenceVisible="false"/>
+    </PreferenceCategory>
 </PreferenceScreen>

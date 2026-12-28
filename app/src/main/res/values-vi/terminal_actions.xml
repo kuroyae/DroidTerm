@@ -1,0 +1,10 @@
+<resources>
+    <string name="actions_session">Phiên làm việc</string>
+    <string name="actions_appearance">Giao diện</string>
+    <string name="actions_text">Văn bản và chia sẻ</string>
+    <string name="actions_display">Hiển thị</string>
+    <string name="actions_process">Tiến trình</string>
+    <string name="actions_kill">Dừng tiến trình</string>
+    <string name="actions_system">Hệ thống</string>
+    <string name="actions_support">Hỗ trợ</string>
+</resources>

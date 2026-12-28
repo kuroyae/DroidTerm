@@ -14,7 +14,7 @@
             android:text="@string/background_title"
             android:textAppearance="?android:attr/textAppearanceLarge" />
 
-        <androidx.appcompat.widget.SwitchCompat
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/background_system"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -33,7 +33,8 @@
             android:layout_width="match_parent"
             android:layout_height="200dp"
             android:layout_marginVertical="16dp"
-            android:background="@color/terminal_background"
+            android:background="@drawable/ui_preview"
+            android:clipToOutline="true"
             android:importantForAccessibility="noHideDescendants">
 
             <com.termux.app.terminal.TerminalBackgroundView
@@ -81,6 +82,8 @@
             android:max="30" />
 
         <Button
+            style="@style/Widget.Material3.Button.TextButton"
+            android:textColor="?attr/colorError"
             android:id="@+id/background_remove"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

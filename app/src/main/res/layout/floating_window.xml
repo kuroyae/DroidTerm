@@ -25,7 +25,7 @@
             <LinearLayout
                 android:id="@+id/floating_title"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="@dimen/floating_title_height"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="14dp"
@@ -46,7 +46,8 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:textSize="13sp" />
+                    android:fontFamily="sans-serif-medium"
+                    android:textSize="14sp" />
 
                 <LinearLayout
                     android:id="@+id/floating_actions"
@@ -58,7 +59,7 @@
                         android:id="@+id/floating_menu"
                         android:layout_width="36dp"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/window_menu"
                         android:src="@drawable/ic_window_menu" />
 
@@ -66,7 +67,7 @@
                         android:id="@+id/floating_minimize"
                         android:layout_width="36dp"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/window_minimize"
                         android:src="@drawable/ic_window_minimize" />
 
@@ -74,7 +75,7 @@
                         android:id="@+id/floating_new"
                         android:layout_width="36dp"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/window_new"
                         android:src="@drawable/ic_tab_add" />
 
@@ -82,7 +83,7 @@
                         android:id="@+id/floating_close"
                         android:layout_width="36dp"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/tab_close"
                         android:src="@drawable/ic_tab_close" />
                 </LinearLayout>
@@ -98,7 +99,7 @@
                         android:id="@+id/floating_copy"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:gravity="center"
                         android:paddingHorizontal="14dp"
                         android:text="@string/window_copy"
@@ -109,7 +110,7 @@
                         android:id="@+id/floating_paste"
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
-                        android:background="?android:attr/selectableItemBackground"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:gravity="center"
                         android:paddingHorizontal="14dp"
                         android:text="@string/window_paste"

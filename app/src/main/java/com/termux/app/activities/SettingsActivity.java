@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
 
@@ -10,6 +11,7 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import com.termux.R;
+import com.termux.app.fragments.settings.termux.TerminalViewPreferencesFragment;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
@@ -28,6 +30,12 @@ import com.termux.shared.theme.NightMode;
 
 public class SettingsActivity extends AppCompatActivity {
 
+    private static final String EXTRA_APPEARANCE = "appearance";
+
+    public static Intent appearanceIntent(Context context) {
+        return new Intent(context, SettingsActivity.class).putExtra(EXTRA_APPEARANCE, true);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -35,10 +43,13 @@ public class SettingsActivity extends AppCompatActivity {
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
 
         setContentView(R.layout.activity_settings);
+        boolean appearance = getIntent().getBooleanExtra(EXTRA_APPEARANCE, false);
+        if (appearance) setTitle(R.string.actions_appearance);
         if (savedInstanceState == null) {
             getSupportFragmentManager()
                 .beginTransaction()
-                .replace(R.id.settings, android.os.Build.VERSION.SDK_INT >= 26 && getIntent().getBooleanExtra("backup", false)
+                .replace(R.id.settings, appearance ? new TerminalViewPreferencesFragment()
+                    : android.os.Build.VERSION.SDK_INT >= 26 && getIntent().getBooleanExtra("backup", false)
                     ? new com.termux.app.backup.BackupFragment() : new RootPreferencesFragment())
                 .commit();
         }

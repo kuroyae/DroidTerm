@@ -1,0 +1,11 @@
+<resources>
+    <string name="actions_session">Session</string>
+    <string name="actions_appearance">Appearance</string>
+    <string name="actions_text">Text and sharing</string>
+    <string name="actions_display">Display</string>
+    <string name="actions_process">Process</string>
+    <string name="actions_kill">Stop process</string>
+    <string name="actions_system">System</string>
+    <string name="actions_support">Support</string>
+    <dimen name="floating_title_height">40dp</dimen>
+</resources>

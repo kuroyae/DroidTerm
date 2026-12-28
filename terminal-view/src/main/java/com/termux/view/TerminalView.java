@@ -543,6 +543,19 @@ public final class TerminalView extends View {
         if (mAccessibilityEnabled) setContentDescription(getText());
     }
 
+    private Runnable contextMenuAction;
+
+    public void setContextMenuAction(Runnable action) {
+        contextMenuAction = action;
+    }
+
+    @Override
+    public boolean showContextMenu() {
+        if (contextMenuAction == null) return super.showContextMenu();
+        contextMenuAction.run();
+        return true;
+    }
+
     /** This must be called by the hosting activity in {@link Activity#onContextMenuClosed(Menu)}
      * when context menu for the {@link TerminalView} is started by
      * {@link TextSelectionCursorController#ACTION_MORE} is closed. */

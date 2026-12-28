@@ -1,6 +1,7 @@
 package com.termux.app.fragments.settings.termux;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -232,7 +233,7 @@ public final class ThemesFragment extends Fragment {
             card.bind(theme, Arrays.equals(theme.colors, colors));
             card.setOnClickListener(v -> change(() -> themes.apply(theme)));
             card.setOnLongClickListener(!theme.isSaved() ? null : v -> {
-                ThemesFragment.this.show(new AlertDialog.Builder(requireContext())
+                ThemesFragment.this.show(new MaterialAlertDialogBuilder(requireContext())
                     .setMessage(getString(R.string.themes_delete, theme.name))
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.themes_delete_confirm, (d, which) -> change(() -> themes.delete(theme))));
@@ -282,7 +283,7 @@ public final class ThemesFragment extends Fragment {
         EditText hex = content.findViewById(R.id.color_hex);
         SeekBar[] sliders = { content.findViewById(R.id.color_hue), content.findViewById(R.id.color_saturation),
             content.findViewById(R.id.color_brightness) };
-        AlertDialog editor = show(new AlertDialog.Builder(requireContext())
+        AlertDialog editor = show(new MaterialAlertDialogBuilder(requireContext())
             .setTitle(name)
             .setView(content)
             .setNegativeButton(android.R.string.cancel, null)
@@ -332,7 +333,7 @@ public final class ThemesFragment extends Fragment {
                 if (!TerminalThemes.isValidName(name)) {
                     Toast.makeText(requireContext(), R.string.themes_invalid_name, Toast.LENGTH_SHORT).show();
                 } else if (themes.exists(name)) {
-                    show(new AlertDialog.Builder(requireContext())
+                    show(new MaterialAlertDialogBuilder(requireContext())
                         .setMessage(getString(R.string.themes_replace, name))
                         .setNegativeButton(android.R.string.cancel, null)
                         .setPositiveButton(R.string.themes_replace_confirm, (d, which) -> change(() -> themes.save(name))));

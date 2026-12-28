@@ -1,7 +1,8 @@
 package com.termux.app.backup;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -115,7 +116,7 @@ public final class BackupFragment extends Fragment {
         int[] choices = {R.id.backup_confirm_both, R.id.backup_confirm_home, R.id.backup_confirm_usr};
         RadioGroup group = content.findViewById(R.id.backup_confirm_scope);
         group.check(choices[selection().ordinal()]);
-        return new AlertDialog.Builder(requireContext())
+        return new MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.backup_select)
             .setView(content)
             .setNegativeButton(R.string.backup_cancel, null)
@@ -219,7 +220,7 @@ public final class BackupFragment extends Fragment {
             }
         };
         list.setAdapter(adapter);
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.backup_folders_title)
             .setView(content)
             .setNeutralButton(R.string.backup_folders_all, null)
@@ -300,14 +301,14 @@ public final class BackupFragment extends Fragment {
             text.append(date(Long.parseLong(values[0]))).append("\n")
                 .append(size(Long.parseLong(values[1]))).append(", ").append(values[2]);
         }
-        new AlertDialog.Builder(requireContext()).setTitle(R.string.backup_history)
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_history)
             .setMessage(text.length() == 0 ? getString(R.string.backup_empty) : text)
             .setPositiveButton(R.string.backup_ok, null).show();
     }
 
     private void confirmDelete() {
         List<Path> copies = previous; // Delete only what the dialog describes.
-        new AlertDialog.Builder(requireContext()).setTitle(R.string.backup_previous_confirm)
+        new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_previous_confirm)
             .setMessage(previousSize < 0 ? getString(R.string.backup_previous_unknown)
                 : getString(R.string.backup_previous_warning, size(previousSize)))
             .setNegativeButton(R.string.backup_cancel, null)

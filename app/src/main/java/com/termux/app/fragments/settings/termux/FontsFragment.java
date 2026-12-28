@@ -1,6 +1,7 @@
 package com.termux.app.fragments.settings.termux;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.database.Cursor;
@@ -416,7 +417,7 @@ public final class FontsFragment extends Fragment {
     private void askDelete(Font font) {
         if (dialog != null) dialog.dismiss();
         TerminalFonts source = fonts;
-        dialog = new AlertDialog.Builder(requireContext())
+        dialog = new MaterialAlertDialogBuilder(requireContext())
             .setMessage(getString(R.string.themes_delete, font.name))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.themes_delete_confirm, (d, which) ->

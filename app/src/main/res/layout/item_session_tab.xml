@@ -29,11 +29,11 @@
         android:marqueeRepeatLimit="marquee_forever"
         android:singleLine="true"
         android:fontFamily="sans-serif-medium"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 
     <ImageButton
         android:id="@+id/tab_close_button"
-        android:layout_width="36dp"
+        android:layout_width="40dp"
         android:layout_height="match_parent"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/tab_close"
