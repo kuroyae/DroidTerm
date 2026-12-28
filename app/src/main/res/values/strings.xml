@@ -248,4 +248,5 @@
     <string name="tab_close_named">Close %1$s</string>
     <string name="action_toggle_toolbar">Toggle terminal toolbar</string>
     <string name="action_toggle_tabs">Toggle session tabs</string>
+    <string name="action_toggle_overview">Session overview</string>
 </resources>

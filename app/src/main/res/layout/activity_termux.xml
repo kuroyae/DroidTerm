@@ -36,16 +36,30 @@
 
                 <include layout="@layout/session_tabs" />
 
-                <com.termux.view.TerminalView
-                    android:id="@+id/terminal_view"
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:defaultFocusHighlightEnabled="false"
-                    android:focusableInTouchMode="true"
-                    android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
-                    android:scrollbars="vertical"
-                    tools:ignore="UnusedAttribute" />
+                    android:splitMotionEvents="false">
+
+                    <com.termux.view.TerminalView
+                        android:id="@+id/terminal_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:defaultFocusHighlightEnabled="false"
+                        android:focusableInTouchMode="true"
+                        android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
+                        android:scrollbars="vertical"
+                        tools:ignore="UnusedAttribute" />
+
+                    <com.termux.app.terminal.SessionStripView
+                        android:id="@+id/session_pages"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layoutDirection="ltr"
+                        android:splitMotionEvents="false"
+                        android:visibility="invisible" />
+                </FrameLayout>
 
             </com.termux.app.terminal.SessionTabHost>
         </FrameLayout>

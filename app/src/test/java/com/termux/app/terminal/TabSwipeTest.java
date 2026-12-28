@@ -25,4 +25,13 @@ public class TabSwipeTest {
         assertEquals(PASS, new TabSwipe(0, 0, 90, 0).move(80, 50, 170, 50));
         assertEquals(PASS, new TabSwipe(0, 0, 90, 0).move(0, 60, 90, 0));
     }
+
+    @Test public void levelMotionOfBothFingersDragsTheStrip() {
+        TabSwipe swipe = new TabSwipe(200, 50, 290, 60);
+        assertEquals(WAIT, swipe.move(190, 51, 280, 61));
+        assertEquals(PAN, swipe.move(180, 52, 271, 62));
+        assertEquals(PAN, new TabSwipe(0, 0, 90, 0).move(20, 4, 112, 3));
+        assertEquals(PASS, new TabSwipe(0, 0, 90, 0).move(20, 0, 70, 0));
+        assertEquals(PASS, new TabSwipe(0, 0, 0, 120).move(30, 0, 0, 120));
+    }
 }

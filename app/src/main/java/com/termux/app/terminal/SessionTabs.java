@@ -37,6 +37,7 @@ public final class SessionTabs {
     private final TerminalBackgroundView wallpaper;
     private final SessionTabScrollView scroll;
     private final LinearLayout strip;
+    private final SessionStripView pages;
     private final ImageButton add, hide;
     private boolean open = true;
     private final SessionTabState state = new SessionTabState();
@@ -55,7 +56,21 @@ public final class SessionTabs {
         hide = activity.findViewById(R.id.session_hide);
         hide.setOnClickListener(v -> setOpen(false));
         SessionTabHost host = activity.findViewById(R.id.session_tab_host);
-        host.attach(this);
+        pages = activity.findViewById(R.id.session_pages);
+        pages.attach(activity.getTerminalView(), new SessionStripView.Listener() {
+            @Override public void select(TerminalSession session) {
+                client.setCurrentSession(session);
+            }
+
+            @Override public boolean showMenu(View anchor, TerminalSession session) {
+                return SessionTabs.this.showMenu(anchor, session);
+            }
+
+            @Override public String name(TerminalSession session) {
+                return SessionTabs.this.name(session);
+            }
+        });
+        host.attach(this, pages);
         wallpaper = activity.findViewById(R.id.terminal_wallpaper);
         wallpaper.useAsWallpaper(this::refresh);
         hide.setOnLongClickListener(v -> {
@@ -94,6 +109,28 @@ public final class SessionTabs {
         setOpen(!open);
     }
 
+    /** Each swipe down zooms out one step, from the terminal to the tabs to the overview. */
+    void swipe(boolean down) {
+        if (down && open) setOverview(true);
+        else if (!down && pages.isOverview()) setOverview(false);
+        else setOpen(down);
+    }
+
+    public boolean isOverview() {
+        return pages.isOverview();
+    }
+
+    public void setOverview(boolean show) {
+        if (pages.isOverview() == show) return;
+        pages.setOverview(show);
+        bar.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** Switch to the next tab on screen in the given direction. */
+    public void selectAdjacent(int direction) {
+        client.setCurrentSession(sessions.get(state.adjacent(selected, direction)));
+    }
+
     public void setOpen(boolean show) {
         if (open == show) return;
         bar.animate().cancel();
@@ -124,6 +161,7 @@ public final class SessionTabs {
     }
 
     public void output(TerminalSession session) {
+        pages.output(session);
         if (session != activity.getCurrentSession() && state.unread.add(session.mHandle)) {
             View tab = tabs.get(session.mHandle);
             if (open && tab != null && activity.getTermuxService() != null) bind(tab, session);
@@ -151,13 +189,6 @@ public final class SessionTabs {
                 if (!tabs.containsValue(strip.getChildAt(i))) removeTab(strip.getChildAt(i));
             }
         }
-        if (ids.isEmpty() || !open) bar.clearSelection();
-        if (ids.isEmpty()) {
-            bar.setVisibility(View.GONE);
-            return;
-        }
-        if (!open) return;
-
         int background = current == null || current.getEmulator() == null ? 0xff101216 :
             current.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND];
         terminalColor = background;
@@ -165,6 +196,19 @@ public final class SessionTabs {
         ink = dark ? 0xfffafaff : 0xff15171c;
         accent = dark ? 0xffbba2ff : 0xff6346c8;
         surface = dark ? 0xff181a24 : 0xffe5e7ef;
+        boolean transparent = wallpaper.getDrawable() != null;
+        pages.style(ink, accent, surface, transparent);
+        ArrayList<TerminalSession> ordered = new ArrayList<>();
+        for (String id : state.order) ordered.add(sessions.get(id));
+        pages.sync(ordered, current);
+
+        if (ids.isEmpty() || !open) bar.clearSelection();
+        if (ids.isEmpty()) {
+            bar.setVisibility(View.GONE);
+            return;
+        }
+        if (!open) return;
+
         add.setColorFilter(ink);
         hide.setColorFilter(ink);
         bar.setVisibility(View.VISIBLE);
@@ -189,7 +233,6 @@ public final class SessionTabs {
             }
             bind(tab, session);
         }
-        boolean transparent = wallpaper.getDrawable() != null;
         bar.select(scroll, tabs.get(selected), transparent ? ColorUtils.setAlphaComponent(surface, 105) : surface,
             transparent ? Color.TRANSPARENT : terminalColor);
         sizeTabs();
@@ -262,8 +305,7 @@ public final class SessionTabs {
         ImageButton close = tab.findViewById(R.id.tab_close_button);
         TextView label = tab.findViewById(R.id.tab_label);
         View dot = tab.findViewById(R.id.tab_dot);
-        String name = SessionTabState.label(s.mSessionName, s.getTitle(),
-            activity.getString(R.string.tab_shell) + " " + index);
+        String name = name(s);
         String title = pinned ? "★ " + name : name;
         // Resetting text on every output update would restart the marquee.
         if (!title.contentEquals(label.getText())) label.setText(title);
@@ -294,15 +336,21 @@ public final class SessionTabs {
         tab.setContentDescription(description);
     }
 
+    private String name(TerminalSession s) {
+        TermuxService service = activity.getTermuxService();
+        int index = service == null ? 0 : service.getIndexOfSession(s) + 1;
+        return SessionTabState.label(s.mSessionName, s.getTitle(),
+            activity.getString(R.string.tab_shell) + " " + index);
+    }
+
     private void close(TerminalSession session) {
         if (!sessions.containsKey(session.mHandle)) return;
         if (!session.isRunning()) {
             client.closeTab(session);
             return;
         }
-        TextView label = tabs.get(session.mHandle).findViewById(R.id.tab_label);
         new android.app.AlertDialog.Builder(activity)
-            .setTitle(label.getText())
+            .setTitle(name(session))
             .setMessage(R.string.title_confirm_kill_process)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.tab_close, (dialog, which) -> {

@@ -14,6 +14,7 @@ import android.os.IBinder;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -185,6 +186,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_KEYBOARD_ID = 12;
     private static final int CONTEXT_MENU_TOOLBAR_ID = 13;
     private static final int CONTEXT_MENU_TABS_ID = 14;
+    private static final int CONTEXT_MENU_OVERVIEW_ID = 15;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -559,6 +561,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onBackPressed() {
+        if (closeOverview()) return;
         finishActivityIfNotFinishing();
     }
 
@@ -600,6 +603,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_KEYBOARD_ID, Menu.NONE, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, CONTEXT_MENU_TOOLBAR_ID, Menu.NONE, R.string.action_toggle_toolbar);
         menu.add(Menu.NONE, CONTEXT_MENU_TABS_ID, Menu.NONE, R.string.action_toggle_tabs);
+        menu.add(Menu.NONE, CONTEXT_MENU_OVERVIEW_ID, Menu.NONE, R.string.action_toggle_overview);
         menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
         menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
@@ -648,6 +652,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             case CONTEXT_MENU_TABS_ID:
                 toggleSessionTabs();
+                return true;
+            case CONTEXT_MENU_OVERVIEW_ID:
+                toggleOverview();
                 return true;
             case CONTEXT_MENU_STYLING_ID:
                 showStylingDialog();
@@ -805,6 +812,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void toggleSessionTabs() {
         if (mSessionTabs != null) mSessionTabs.toggle();
+    }
+
+    public void toggleOverview() {
+        if (mSessionTabs != null) mSessionTabs.setOverview(!mSessionTabs.isOverview());
+    }
+
+    /** @return Whether the overview was open. */
+    public boolean closeOverview() {
+        if (mSessionTabs == null || !mSessionTabs.isOverview()) return false;
+        mSessionTabs.setOverview(false);
+        return true;
+    }
+
+    public boolean handleOverviewKey(int keyCode) {
+        if (mSessionTabs == null || !mSessionTabs.isOverview()) return false;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                mSessionTabs.selectAdjacent(keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                return true;
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_BACK:
+                return closeOverview();
+            default:
+                return false;
+        }
     }
 
     public ViewPager getTerminalToolbarViewPager() {
