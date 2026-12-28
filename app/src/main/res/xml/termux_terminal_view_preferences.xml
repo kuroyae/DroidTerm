@@ -5,6 +5,11 @@
         app:title="@string/termux_terminal_view_view_header">
 
         <Preference
+            app:title="@string/themes_title"
+            app:summary="@string/themes_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.ThemesFragment" />
+
+        <Preference
             app:title="@string/background_title"
             app:summary="@string/background_summary"
             app:fragment="com.termux.app.fragments.settings.termux.BackgroundFragment" />

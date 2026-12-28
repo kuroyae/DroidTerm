@@ -52,6 +52,14 @@ When the cursor jumps at least two columns or two rows, a short trail in the cur
 
 The trail works with block, bar, and underline cursors. It disappears when you switch tabs, scroll through earlier output, or select text. On Android 8 and later, turning off system animations also disables the trail.
 
+## Color themes
+
+Open **Settings → Termux → Terminal View → Color theme** and tap a theme. It applies to every open session.
+
+Tap any of the colors above the list to change it, with sliders or a hex code. **Save as theme** keeps the result under a name in `~/.termux/themes`, next to any `.properties` themes you put there yourself. Hold a saved theme to delete it. If you switch themes without saving, your colors are kept there as `custom`.
+
+The colors in use are always in `~/.termux/colors.properties`, so scripts that change this file still work.
+
 ## Terminal background
 
 Open **Settings → Termux → Terminal View → Background image** and tap **Choose image**. The preview updates as you adjust **Darkness** (0–100%, default 60%) and **Blur** (0–30 dp, default 0).

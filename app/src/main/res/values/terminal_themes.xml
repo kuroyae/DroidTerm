@@ -1,0 +1,45 @@
+<resources>
+    <string name="themes_title">Color theme</string>
+    <string name="themes_summary">Pick a theme or make your own</string>
+    <string name="themes_unsaved">Custom · not saved</string>
+    <string name="themes_colors">Tap a color to change it</string>
+    <string name="themes_save">Save as theme</string>
+    <string name="themes_save_title">Name this theme</string>
+    <string name="themes_save_confirm">Save</string>
+    <string name="themes_replace">Replace “%1$s”?</string>
+    <string name="themes_replace_confirm">Replace</string>
+    <string name="themes_delete">Delete “%1$s”?</string>
+    <string name="themes_delete_confirm">Delete</string>
+    <string name="themes_dark">Dark</string>
+    <string name="themes_light">Light</string>
+    <string name="themes_saved">Your themes</string>
+    <string name="themes_saved_summary">Saved in ~/.termux/themes. Hold one to delete it.</string>
+    <string name="themes_invalid_name">This name cannot be used</string>
+    <string name="themes_error">Could not save the colors</string>
+    <string name="themes_hex">Hex color</string>
+    <string name="themes_hue">Hue</string>
+    <string name="themes_saturation">Saturation</string>
+    <string name="themes_brightness">Brightness</string>
+    <string name="themes_color_description">%1$s, %2$s</string>
+    <string name="themes_foreground">Text</string>
+    <string name="themes_background">Background</string>
+    <string name="themes_cursor">Cursor</string>
+    <string-array name="themes_color_names">
+        <item>Black</item>
+        <item>Red</item>
+        <item>Green</item>
+        <item>Yellow</item>
+        <item>Blue</item>
+        <item>Magenta</item>
+        <item>Cyan</item>
+        <item>White</item>
+        <item>Bright black</item>
+        <item>Bright red</item>
+        <item>Bright green</item>
+        <item>Bright yellow</item>
+        <item>Bright blue</item>
+        <item>Bright magenta</item>
+        <item>Bright cyan</item>
+        <item>Bright white</item>
+    </string-array>
+</resources>

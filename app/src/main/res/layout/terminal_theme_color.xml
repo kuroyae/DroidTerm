@@ -1,0 +1,64 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="16dp">
+
+        <View
+            android:id="@+id/color_patch"
+            android:layout_width="match_parent"
+            android:layout_height="56dp" />
+
+        <EditText
+            android:id="@+id/color_hex"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="8dp"
+            android:fontFamily="monospace"
+            android:hint="@string/themes_hex"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions"
+            android:maxLength="7" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@+id/color_hue"
+            android:text="@string/themes_hue" />
+
+        <SeekBar
+            android:id="@id/color_hue"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:max="359" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@+id/color_saturation"
+            android:text="@string/themes_saturation" />
+
+        <SeekBar
+            android:id="@id/color_saturation"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:max="100" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@+id/color_brightness"
+            android:text="@string/themes_brightness" />
+
+        <SeekBar
+            android:id="@id/color_brightness"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:max="100" />
+    </LinearLayout>
+</ScrollView>
