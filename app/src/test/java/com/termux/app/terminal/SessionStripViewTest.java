@@ -16,6 +16,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -23,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -32,7 +34,7 @@ import static org.robolectric.Shadows.shadowOf;
 public class SessionStripViewTest {
     private final TerminalSession a = session(), b = session(), c = session();
     private List<TerminalSession> order = Arrays.asList(a, b, c);
-    private TerminalSession current = a;
+    private TerminalSession current = a, closed, menu;
     private TerminalView terminal;
     private SessionStripView strip;
 
@@ -56,7 +58,19 @@ public class SessionStripViewTest {
             }
 
             @Override public boolean showMenu(View anchor, TerminalSession session) {
+                menu = session;
                 return true;
+            }
+
+            @Override public void close(TerminalSession session) {
+                closed = session;
+            }
+
+            @Override public void move(TerminalSession session, int index) {
+                order = new ArrayList<>(order);
+                order.remove(session);
+                order.add(index, session);
+                strip.sync(order, current);
             }
 
             @Override public String name(TerminalSession session) {
@@ -164,6 +178,88 @@ public class SessionStripViewTest {
         touch(MotionEvent.ACTION_UP, 200, 5);
         settle();
         assertSame(b, current);
+        assertAtRest();
+    }
+
+    private void pause(int millis) {
+        shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS);
+    }
+
+    private float openOverview() {
+        strip.setOverview(true);
+        settle();
+        return strip.getHeight() / 2f;
+    }
+
+    @Test public void swipingACardUpClosesItsSession() {
+        float y = openOverview();
+        touch(MotionEvent.ACTION_DOWN, 200, y);
+        pause(20);
+        touch(MotionEvent.ACTION_MOVE, 200, y - 30);
+        pause(20);
+        touch(MotionEvent.ACTION_MOVE, 200, y - 30 - strip.getHeight() * 0.3f);
+        pause(20);
+        touch(MotionEvent.ACTION_UP, 200, y - 30 - strip.getHeight() * 0.3f);
+        assertSame(a, closed);
+        // A running shell asks first, so the card has to come back.
+        settle();
+        assertTrue(strip.isOverview());
+        assertEquals(0, strip.getChildAt(0).getTranslationY(), 0.01f);
+    }
+
+    @Test public void aSmallLiftClosesNothing() {
+        float y = openOverview();
+        touch(MotionEvent.ACTION_DOWN, 200, y);
+        touch(MotionEvent.ACTION_MOVE, 200, y - 30);
+        for (int i = 0; i < 20; i++) {
+            pause(20);
+            touch(MotionEvent.ACTION_MOVE, 200, y - 60);
+        }
+        touch(MotionEvent.ACTION_UP, 200, y - 60);
+        settle();
+        assertNull(closed);
+        assertTrue(strip.isOverview());
+    }
+
+    @Test public void holdingACardOpensItsMenuOnRelease() {
+        float y = openOverview();
+        touch(MotionEvent.ACTION_DOWN, 200, y);
+        pause(800);
+        assertNull(menu);
+        touch(MotionEvent.ACTION_UP, 200, y);
+        settle();
+        assertSame(a, menu);
+        assertTrue(strip.isOverview());
+    }
+
+    @Test public void holdingAndDraggingMovesTheCard() {
+        float y = openOverview();
+        touch(MotionEvent.ACTION_DOWN, 110, y);
+        pause(800);
+        touch(MotionEvent.ACTION_MOVE, 140, y);
+        touch(MotionEvent.ACTION_MOVE, 330, y);
+        assertEquals(Arrays.asList(b, a, c), order);
+        touch(MotionEvent.ACTION_UP, 330, y);
+        settle();
+        assertNull(menu);
+        assertSame(a, current);
+        assertTrue(strip.isOverview());
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(strip.getChildAt(i).getTranslationX()) < 0.01f) return;
+        }
+        throw new AssertionError("No card in the middle");
+    }
+
+    @Test public void typingDuringAMoveLeavesTheOverview() {
+        float y = openOverview();
+        touch(MotionEvent.ACTION_DOWN, 110, y);
+        pause(800);
+        touch(MotionEvent.ACTION_MOVE, 140, y);
+        strip.setOverview(false);
+        touch(MotionEvent.ACTION_MOVE, 330, y);
+        touch(MotionEvent.ACTION_UP, 330, y);
+        settle();
+        assertEquals(Arrays.asList(a, b, c), order);
         assertAtRest();
     }
 }

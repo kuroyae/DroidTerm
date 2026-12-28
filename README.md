@@ -14,7 +14,7 @@ On Android 7 and up, open a shell and try `termux-battery-status` to check that 
 
 Each tab is a shell session. A bright dot marks new output in a background tab.
 
-- Tap **+** for a new shell. Hold it to name the session or start a failsafe shell.
+- Tap **+** for a new shell next to the current one. Hold it to name the session or start a failsafe shell.
 - Hold a tab to pin it, rename it, or open another shell in the same directory.
 - Tap **×** to close a session. If the shell is still running, DroidTerm asks first.
 
@@ -28,7 +28,9 @@ Inside the terminal, swipe sideways with two fingers to drag the sessions themse
 
 With the tabs showing, swipe down with two fingers again to zoom out and see your sessions side by side, still running. You can also press **Ctrl+Alt+O** or pick **Session overview** from the terminal menu.
 
-Drag with one finger to move along the strip and tap a session to open it. Hold one to rename, pin, or close it. The arrow keys move between sessions and Enter opens the one in the middle. Back, a two-finger swipe up, or typing also leaves the overview.
+Drag with one finger to move along the strip and tap a session to open it. Swipe one up to close it. If the shell is still running, DroidTerm asks first. Hold one and drag to change the order, or let go without dragging to rename, pin, or close it.
+
+The arrow keys move between sessions and Enter opens the one in the middle. Back, a two-finger swipe up, or typing also leaves the overview.
 
 Turning off system animations on Android 8 and later makes sessions switch instantly.
 
@@ -36,7 +38,7 @@ Turning off system animations on Android 8 and later makes sessions switch insta
 
 You can also toggle the tabs, keyboard, and extra keys from the terminal menu. If you have a `DRAWER` key in your extra keys layout, it now toggles the tabs.
 
-With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions. Pinning a tab moves it on screen but leaves the shortcut order alone. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
+With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions in the order on screen, and **Ctrl+Alt+1** to **9** pick them in the order they were opened. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
 
 ## Backup and restore
 

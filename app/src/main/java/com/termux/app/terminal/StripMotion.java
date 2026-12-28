@@ -37,6 +37,11 @@ final class StripMotion {
         return position > last ? last + (position - last) / 3 : position;
     }
 
+    /** @param lift Height above the strip as a fraction of the card, negative upwards. */
+    static boolean closes(float lift, float velocity) {
+        return lift + velocity * 0.1f < -0.35f;
+    }
+
     /** @param start Limits the result to its neighbours, or -1 to let a fling cross several sessions. */
     static int snap(float position, float velocity, int start, int count) {
         int index = Math.round(position + velocity * PROJECTION);
