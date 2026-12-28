@@ -1,1 +1,1 @@
-Terminal emulator app with a large set of command line utilities
+Termux with session tabs, floating terminal windows and themes

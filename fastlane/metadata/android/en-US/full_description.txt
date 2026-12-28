@@ -1,13 +1,11 @@
-Termux is a terminal emulator application enhanced with a large set of command line utilities ported to Android OS. The main goal is to bring a Linux command line experience to users of mobile devices with no rooting or other special setup required.
+DroidTerm is a Termux fork with session tabs, floating terminal windows and built-in Termux:API. You get a Linux command line on Android without root, and the same package repositories as Termux.
 
-* Enjoy the Bash and Zsh shells.
-* Edit files with nano and vim.
-* Access servers over SSH.
-* Compile C/C++ code with clang.
-* Use the Python console as a pocket calculator.
-* Check out projects with Git and Subversion.
-* Run text-based games with frotz.
+* Switch between shells with tabs or a two-finger swipe, and zoom out to see every session side by side.
+* Double-tap a tab to keep its shell open in a window over your other apps.
+* Choose from more than 1,000 color themes, install a Nerd Font, or show your wallpaper behind the terminal.
+* Back up and restore your home directory and installed packages on Android 8 and up.
+* Use Termux:API commands such as termux-battery-status without a second app on Android 7 and up.
 
-At first start a small base system is being configured. The GNU Bash, Coreutils, Findutils and other core utilities are available out-of-box. Additionally, we provide more than 1000 other packages installable by using the 'pkg' utility which currently is a frontend for the 'apt' package manager. All provided software has been patched and compiled with Android NDK to provide max compatibility with Android OS.
+DroidTerm and Termux share the package name com.termux, so you can only install one at a time. Back up your files before uninstalling either app, because Android deletes its private storage.
 
-To learn more about application usage tips and tricks, long-press anywhere on the terminal and select the Help menu option to access Termux Wiki. This resource is also accessible directly in a web browser: https://wiki.termux.com/wiki/Main_Page.
+DroidTerm is based on Termux and Termux:API. It is a separate project, so please report DroidTerm bugs at https://github.com/kuroyae/DroidTerm/issues.
