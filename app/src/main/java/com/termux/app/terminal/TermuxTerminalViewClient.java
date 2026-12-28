@@ -229,6 +229,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession currentSession) {
         if (handleVirtualKeys(keyCode, e, true)) return true;
 
+        if (!e.isCtrlPressed() && !e.isAltPressed() && mActivity.handleOverviewKey(keyCode)) return true;
+
         if (keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
             mTermuxTerminalSessionActivityClient.removeFinishedSession(currentSession);
             return true;
@@ -245,6 +247,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 mActivity.setSessionTabsVisible(true);
             } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                 mActivity.setSessionTabsVisible(false);
+            } else if (unicodeChar == 'o'/* overview */) {
+                mActivity.toggleOverview();
             } else if (unicodeChar == 'k'/* keyboard */) {
                 onToggleSoftKeyboardRequest();
             } else if (unicodeChar == 'm'/* menu */) {
@@ -347,6 +351,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean onCodePoint(final int codePoint, boolean ctrlDown, TerminalSession session) {
+        // Typing leaves the overview. Enter, which keyboards may send as Ctrl+M, does nothing else.
+        if (mActivity.closeOverview() && (codePoint == '\r' || codePoint == 27 || ctrlDown && codePoint == 'm'))
+            return true;
+
         if (mVirtualFnKeyDown) {
             int resultingKeyCode = -1;
             int resultingCodePoint = -1;

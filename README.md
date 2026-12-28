@@ -20,7 +20,19 @@ Each tab is a shell session. A bright dot marks new output in a background tab.
 
 Swipe across the tab bar to switch sessions. Once the tabs overflow, swiping scrolls the bar so you can find the tab you want.
 
+Inside the terminal, swipe sideways with two fingers to drag the sessions themselves. They sit next to each other on one strip, like windows in the [niri](https://github.com/YaLTeR/niri) compositor, and spring into place when you let go.
+
 **Hold the up arrow for Settings.** A short tap hides the bar. To bring it back, swipe down with two fingers anywhere in the terminal. Swipe up with two fingers to hide it again, or pinch to change the font size.
+
+### Overview
+
+With the tabs showing, swipe down with two fingers again to zoom out and see your sessions side by side, still running. You can also press **Ctrl+Alt+O** or pick **Session overview** from the terminal menu.
+
+Drag with one finger to move along the strip and tap a session to open it. Hold one to rename, pin, or close it. The arrow keys move between sessions and Enter opens the one in the middle. Back, a two-finger swipe up, or typing also leaves the overview.
+
+Turning off system animations on Android 8 and later makes sessions switch instantly.
+
+### Menu and keyboard shortcuts
 
 You can also toggle the tabs, keyboard, and extra keys from the terminal menu. If you have a `DRAWER` key in your extra keys layout, it now toggles the tabs.
 
