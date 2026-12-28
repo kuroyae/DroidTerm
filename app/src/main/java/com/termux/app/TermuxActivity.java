@@ -327,6 +327,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mIsVisible = false;
 
+        if (mTermuxService != null) mTermuxService.saveSessions();
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStop();
 
@@ -387,16 +389,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final Intent intent = getIntent();
         setIntent(null);
 
+        // If termux was started from launcher "New session" shortcut and activity is recreated,
+        // then the original intent will be re-delivered, resulting in a new session being re-added
+        // each time.
+        // Android 7.1 app shortcut from res/xml/shortcuts.xml.
+        boolean isNewSessionRequested = !mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction());
+        boolean isFailSafe = intent != null && intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
+
         if (mTermuxService.isTermuxSessionsEmpty()) {
             if (mIsVisible) {
                 TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
                     if (mTermuxService == null) return; // Activity might have been destroyed.
                     try {
-                        boolean launchFailsafe = false;
-                        if (intent != null && intent.getExtras() != null) {
-                            launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                        }
-                        mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
+                        TerminalSession restored = mTermuxService.restoreSessions();
+                        if (restored != null) mTermuxTerminalSessionActivityClient.setCurrentSession(restored);
+                        if (restored == null || isNewSessionRequested || isFailSafe)
+                            mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
                     } catch (WindowManager.BadTokenException e) {
                         // Activity finished - ignore.
                     }
@@ -406,16 +414,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 finishActivityIfNotFinishing();
             }
         } else {
-            // If termux was started from launcher "New session" shortcut and activity is recreated,
-            // then the original intent will be re-delivered, resulting in a new session being re-added
-            // each time.
-            if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
-                // Android 7.1 app shortcut from res/xml/shortcuts.xml.
-                boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
-            } else {
-                mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
-            }
+            // Other apps may have started sessions before this activity was opened. Keep showing those.
+            mTermuxService.restoreSessions();
+            mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
+            if (isNewSessionRequested) mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
         }
 
         // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.

@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.terminal.SavedSessions;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalSessionServiceClient;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
@@ -105,6 +106,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** If the user has executed the {@link TERMUX_SERVICE#ACTION_STOP_SERVICE} intent. */
     boolean mWantsToStop = false;
 
+    /** Saving before the saved tabs were opened again, or while they are being killed, would lose them. */
+    private boolean mCanSaveSessions;
+    private boolean mSaveSessionsPending;
+    private final Runnable mSaveSessions = this::saveSessions;
+
     private static final String LOG_TAG = "TermuxService";
 
     @Override
@@ -169,6 +175,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     public void onDestroy() {
         Logger.logVerbose(LOG_TAG, "onDestroy");
 
+        mCanSaveSessions = false;
+        mHandler.removeCallbacks(mSaveSessions);
+
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
         actionReleaseWakeLock(false);
@@ -221,6 +230,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** Process action to stop service. */
     private void actionStopService() {
         mWantsToStop = true;
+        // The user is done with these sessions.
+        mCanSaveSessions = false;
+        SavedSessions.clear(this);
         killAllTermuxExecutionCommands();
         requestStopService();
     }
@@ -623,6 +635,43 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return newTermuxSession;
     }
 
+    /**
+     * Open the tabs again that were open when the app was killed. Does nothing after the first call.
+     *
+     * @return The session to show, or null if there was nothing to restore.
+     */
+    TerminalSession restoreSessions() {
+        if (mCanSaveSessions || mWantsToStop) return null;
+        TerminalSession current = SavedSessions.restore(this, mProperties.getDefaultWorkingDirectory());
+        mCanSaveSessions = true;
+        return current;
+    }
+
+    /**
+     * Shells normally start when their tab is first shown. Start the restored ones right away, so
+     * that they can be previewed and closed like any other.
+     */
+    public void startRestoredSessions(int columns, int rows, int cellWidth, int cellHeight) {
+        for (TermuxSession session : new ArrayList<>(mShellManager.mTermuxSessions)) {
+            TerminalSession terminalSession = session.getTerminalSession();
+            if (terminalSession.getEmulator() == null && !session.getExecutionCommand().isPluginExecutionCommand)
+                terminalSession.updateSize(columns, rows, cellWidth, cellHeight);
+        }
+    }
+
+    void saveSessions() {
+        mHandler.removeCallbacks(mSaveSessions);
+        mSaveSessionsPending = false;
+        if (mCanSaveSessions) SavedSessions.save(this);
+    }
+
+    /** Save within a few seconds, however often this gets called. */
+    public void saveSessionsSoon() {
+        if (mSaveSessionsPending || !mCanSaveSessions) return;
+        mSaveSessionsPending = true;
+        mHandler.postDelayed(mSaveSessions, 3000);
+    }
+
     /** Close a confirmed tab now, without waiting for the PTY exit message. */
     public synchronized int closeSessionTab(TerminalSession session) {
         int index = getIndexOfSession(session);
@@ -662,6 +711,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand);
 
             mShellManager.mTermuxSessions.remove(termuxSession);
+            saveSessions();
 
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.refreshSessionTabs();

@@ -40,6 +40,12 @@ You can also toggle the tabs, keyboard, and extra keys from the terminal menu. I
 
 With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycle through sessions in the order on screen, and **Ctrl+Alt+1** to **9** pick them in the order they were opened. **Ctrl+Alt+Left** hides the bar and **Ctrl+Alt+Right** brings it back.
 
+## Restored sessions
+
+If Android kills DroidTerm or you install an update, the next launch opens your tabs again with their names, directories, order, and pins. Each one gets a fresh shell. Running programs and earlier output are gone, and DroidTerm never saves what was on screen.
+
+Tapping **Exit** in the notification or closing every tab starts you over with a single shell. Commands started by other apps are not run again.
+
 ## Backup and restore
 
 On Android 8+, open **Settings → Backup & restore**. Choose `home`, `usr`, or both, and leave out folders in `home` that you do not need. Caches and `usr/tmp` are skipped by default. Save the unencrypted `.tar.zst` or `.tar.gz` file somewhere private outside DroidTerm.
