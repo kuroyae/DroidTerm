@@ -1010,7 +1010,8 @@ public final class FloatingWindow extends FrameLayout {
 
     private final class SessionClient extends TermuxTerminalSessionClientBase {
         @Override public void onTextChanged(@NonNull TerminalSession changed) {
-            if (!minimized) terminal.onScreenUpdated();
+            // Also while minimized, to keep the scroll position valid.
+            terminal.onScreenUpdated();
         }
 
         @Override public void onTitleChanged(@NonNull TerminalSession changed) {

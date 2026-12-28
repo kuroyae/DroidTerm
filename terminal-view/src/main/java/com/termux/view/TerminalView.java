@@ -1089,6 +1089,11 @@ public final class TerminalView extends View {
     protected void onDraw(Canvas canvas) {
         // Until a session is attached, let the window background show instead of flashing black.
         if (mEmulator != null) {
+            // The history may have become shorter without this view hearing about it, like when another
+            // view shows the same session by now. That view owns the position stored in the emulator.
+            int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
+            if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory, false);
+
             // render the terminal view and highlight any selected text
             int[] sel = mDefaultSelectors;
             if (mTextSelectionCursorController != null) {
