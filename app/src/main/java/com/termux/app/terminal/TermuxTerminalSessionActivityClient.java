@@ -320,11 +320,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         boolean current = session == mActivity.getCurrentSession();
         String draft = current ? mActivity.takeTextInput() : null;
         if (current) mActivity.getTerminalView().detachSession();
-        if (!service.getFloatingWindows().open(session, draft)) {
+        if (!service.getFloatingWindows().open(session, draft, current)) {
             if (current) setCurrentSession(session);
             if (draft != null && !draft.isEmpty()) service.showSessionInTab(session, draft);
+        } else if (service.getTabSessions().isEmpty()) {
+            mActivity.finishBehindWindow();
         } else if (current) {
-            // Closes the activity after the last tab.
             selectAfterRemoval(service, session, service.getIndexOfSession(session));
         } else {
             refreshSessionTabs();

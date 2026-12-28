@@ -166,7 +166,7 @@ public final class FloatingWindow extends FrameLayout {
     }
 
     /** @param position The number of windows open already, to keep them from hiding each other. */
-    void open(FloatingWindows windows, TerminalSession session, int position) {
+    void open(FloatingWindows windows, TerminalSession session, int position, boolean fromTab) {
         this.windows = windows;
         this.session = session;
         SharedPreferences settings = windows.settings();
@@ -205,10 +205,22 @@ public final class FloatingWindow extends FrameLayout {
         terminal.attachSession(session);
         updateTitle();
         updateStyle();
+        boolean shrink = fromTab && animates();
+        if (shrink) {
+            int[] from = {area.left, area.top, area.width(), area.height()}, to = target();
+            for (int i = 0; i < 4; i++) offsets[i].value = (from[i] - to[i]) / (float) dp(1000);
+            // Nothing is laid out yet, so work out the final size of the terminal.
+            int keys = toolbar.getVisibility() == VISIBLE ? toolbar.getLayoutParams().height : 0;
+            terminal.holdSize(to[2] - 2 * dp(8), to[3] - dp(36) - keys);
+            staged = true;
+            updateFrame();
+        }
         updateParams();
         applied.copyFrom(params);
         manager.addView(this, params);
-        if (animates()) {
+        if (shrink) {
+            tickOnceDrawn();
+        } else if (animates()) {
             frame.setAlpha(0f);
             frame.setScaleX(0.85f);
             frame.setScaleY(0.85f);
@@ -485,7 +497,11 @@ public final class FloatingWindow extends FrameLayout {
             postOnAnimation(tick);
             return;
         }
-        // Growing the window takes a few frames, which would be missing from the animation.
+        tickOnceDrawn();
+    }
+
+    /** Growing the window takes a few frames, which would be missing from the animation. */
+    private void tickOnceDrawn() {
         OneShotPreDrawListener.add(this, () -> {
             removeCallbacks(tick);
             postOnAnimation(tick);

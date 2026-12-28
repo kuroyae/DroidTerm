@@ -1,5 +1,8 @@
 package com.termux.app;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -10,6 +13,7 @@ import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.graphics.PixelFormat;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.ContextMenu;
@@ -615,6 +619,47 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!TermuxActivity.this.isFinishing()) {
             finish();
         }
+    }
+
+    /**
+     * Fade out while the last session shrinks into a floating window. The launcher would otherwise
+     * animate the app back into its icon at the same time.
+     */
+    public void finishBehindWindow() {
+        if (Build.VERSION.SDK_INT < 30 || !ValueAnimator.areAnimatorsEnabled()) {
+            finishActivityIfNotFinishing();
+            overridePendingTransition(0, 0);
+            return;
+        }
+        // Lets the system draw what is below, which takes a moment.
+        setTranslucent(true);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        ValueAnimator fade = ValueAnimator.ofFloat(1f, 0f);
+        fade.setStartDelay(80);
+        fade.setDuration(170);
+        fade.addUpdateListener(animation -> setWindowAlpha((float) animation.getAnimatedValue()));
+        fade.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (isFinishing() || isDestroyed()) return;
+                if (getCurrentSession() != null) {
+                    // The window became a tab again in the meantime.
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+                    setWindowAlpha(1f);
+                    setTranslucent(false);
+                    return;
+                }
+                finish();
+                overridePendingTransition(0, 0);
+            }
+        });
+        fade.start();
+    }
+
+    private void setWindowAlpha(float alpha) {
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.alpha = alpha;
+        getWindow().setAttributes(params);
     }
 
     /** Show a toast and dismiss the last one if still visible. */

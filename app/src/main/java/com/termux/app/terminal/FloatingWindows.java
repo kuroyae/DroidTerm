@@ -71,10 +71,11 @@ public final class FloatingWindows {
 
     /**
      * @param draft Text typed for the session but not sent yet, or null.
+     * @param fromTab Whether to shrink from the size of the app instead of appearing in place.
      * @return Whether the window opened. The session keeps its tab otherwise.
      */
     @SuppressLint("InflateParams")
-    public boolean open(TerminalSession session, String draft) {
+    public boolean open(TerminalSession session, String draft, boolean fromTab) {
         if (contains(session)) {
             show(session);
             return true;
@@ -82,7 +83,7 @@ public final class FloatingWindows {
         FloatingWindow window;
         try {
             window = (FloatingWindow) LayoutInflater.from(context()).inflate(R.layout.floating_window, null);
-            window.open(this, session, windows.size());
+            window.open(this, session, windows.size(), fromTab);
             window.setDraft(draft);
         } catch (RuntimeException e) {
             // The permission can be withdrawn at any time.
@@ -113,7 +114,7 @@ public final class FloatingWindows {
         }
         TermuxSession session = service.createTermuxSession(null, null, null, neighbor.getCwd(), false, null);
         if (session == null) return;
-        open(session.getTerminalSession(), null);
+        open(session.getTerminalSession(), null, false);
         service.refreshSessionTabs();
     }
 
