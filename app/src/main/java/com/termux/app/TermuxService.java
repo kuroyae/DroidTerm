@@ -91,6 +91,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private final FloatingWindows mFloatingWindows = new FloatingWindows(this);
 
+    /** Kept here until the activity is ready to show it. */
+    private String mTextDraft;
+
     /**
      * Termux app shared properties manager, loaded from termux.properties
      */
@@ -907,9 +910,20 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
     /** Open the app with a session whose floating window has closed. */
-    public void showSessionInTab(TerminalSession session) {
+    public void showSessionInTab(TerminalSession session, String textDraft) {
+        mTextDraft = textDraft.isEmpty() ? null : textDraft;
         session.updateTerminalSessionClient(getTermuxTerminalSessionClient());
         handleSessionAction(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY, session);
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.restoreTextDraft();
+    }
+
+    /** The text from the toolbar of a window that became a tab. It is only handed out once. */
+    @Nullable
+    String takeTextDraft() {
+        String draft = mTextDraft;
+        mTextDraft = null;
+        return draft;
     }
 
     public void refreshSessionTabs() {

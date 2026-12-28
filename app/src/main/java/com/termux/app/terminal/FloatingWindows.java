@@ -69,9 +69,12 @@ public final class FloatingWindows {
         return find(session) != null;
     }
 
-    /** @return Whether the window opened. The session keeps its tab otherwise. */
+    /**
+     * @param draft Text typed for the session but not sent yet, or null.
+     * @return Whether the window opened. The session keeps its tab otherwise.
+     */
     @SuppressLint("InflateParams")
-    public boolean open(TerminalSession session) {
+    public boolean open(TerminalSession session, String draft) {
         if (contains(session)) {
             show(session);
             return true;
@@ -80,6 +83,7 @@ public final class FloatingWindows {
         try {
             window = (FloatingWindow) LayoutInflater.from(context()).inflate(R.layout.floating_window, null);
             window.open(this, session, windows.size());
+            window.setDraft(draft);
         } catch (RuntimeException e) {
             // The permission can be withdrawn at any time.
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to open a floating window", e);
@@ -98,7 +102,8 @@ public final class FloatingWindows {
         if (window == null) return;
         window.setMinimized(false);
         focus(window);
-        raise(window);
+        // Adding the window again would interrupt the animation, which raises it at the end instead.
+        if (!window.isMoving()) raise(window);
     }
 
     void openNew(TerminalSession neighbor) {
@@ -108,14 +113,15 @@ public final class FloatingWindows {
         }
         TermuxSession session = service.createTermuxSession(null, null, null, neighbor.getCwd(), false, null);
         if (session == null) return;
-        open(session.getTerminalSession());
+        open(session.getTerminalSession(), null);
         service.refreshSessionTabs();
     }
 
     void moveToTab(FloatingWindow window) {
         TerminalSession session = window.session();
+        String draft = window.draft();
         remove(window);
-        service.showSessionInTab(session);
+        service.showSessionInTab(session, draft);
     }
 
     public void onSessionRemoved(TerminalSession session) {

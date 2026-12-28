@@ -440,6 +440,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
         mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+        restoreTextDraft();
+    }
+
+    /** Continue with the text from the toolbar of a floating window. */
+    public void restoreTextDraft() {
+        ViewPager toolbar = getTerminalToolbarViewPager();
+        // The toolbar has no pages before the first layout.
+        toolbar.post(() -> {
+            EditText input = findViewById(R.id.terminal_toolbar_text_input);
+            if (mTermuxService == null || isFinishing() || input == null) return;
+            String draft = mTermuxService.takeTextDraft();
+            if (draft == null) return;
+            input.append(draft);
+            toolbar.setVisibility(View.VISIBLE);
+            toolbar.setCurrentItem(1, false);
+        });
+    }
+
+    /** Remove the unsent text from the toolbar, to take it along to a floating window. */
+    public String takeTextInput() {
+        EditText input = findViewById(R.id.terminal_toolbar_text_input);
+        if (input == null) return null;
+        String text = input.getText().toString();
+        input.setText("");
+        return text;
     }
 
     @Override

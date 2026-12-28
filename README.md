@@ -39,9 +39,11 @@ Turning off system animations on Android 8 and later makes sessions switch insta
 Double-tap a tab to move its session into a window over your other apps, with a title bar like on a desktop. **Open in floating window** in the terminal menu does the same. Android first asks for permission to display over other apps. The windows stay open when you leave DroidTerm.
 
 - Drag the title bar to move the window and any edge or corner to resize it.
-- Double-tap the title bar to maximize. Dragging it to the top of the screen does the same, and to the left or right fills that half.
+- Double-tap the title bar to move the session back to a tab.
+- Drag the title bar to the top of the screen to maximize, or to the left or right to fill that half.
 - Minimize turns the window into a bubble that you can drag anywhere. Tap it to get the window back.
-- The arrow in the title bar moves the session back to a tab. The menu opens more windows.
+- Tap **+** to open another window in the same directory.
+- Swipe the extra keys to the left for the text field. Unsent text moves along between window and tab.
 - Pinch to change the font size. Hold text to select it, then use the buttons in the title bar.
 
 The highlighted window gets the keys. Tap outside it or press Back to return to the app below.

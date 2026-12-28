@@ -61,12 +61,12 @@
                     android:src="@drawable/ic_window_minimize" />
 
                 <ImageButton
-                    android:id="@+id/floating_to_tab"
+                    android:id="@+id/floating_new"
                     android:layout_width="36dp"
                     android:layout_height="match_parent"
                     android:background="?android:attr/selectableItemBackground"
-                    android:contentDescription="@string/window_to_tab"
-                    android:src="@drawable/ic_window_to_tab" />
+                    android:contentDescription="@string/window_new"
+                    android:src="@drawable/ic_tab_add" />
 
                 <ImageButton
                     android:id="@+id/floating_close"
@@ -120,12 +120,11 @@
             android:scrollbars="vertical"
             tools:ignore="UnusedAttribute" />
 
-        <com.termux.shared.termux.extrakeys.ExtraKeysView
-            android:id="@+id/floating_extra_keys"
-            style="?android:attr/buttonBarStyle"
+        <!-- The extra keys, and a text field to the right of them. -->
+        <androidx.viewpager.widget.ViewPager
+            android:id="@+id/floating_toolbar"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:orientation="horizontal" />
+            android:layout_height="30dp" />
     </LinearLayout>
 
     <ImageView

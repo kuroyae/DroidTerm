@@ -318,15 +318,21 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
 
         boolean current = session == mActivity.getCurrentSession();
+        String draft = current ? mActivity.takeTextInput() : null;
         if (current) mActivity.getTerminalView().detachSession();
-        if (!service.getFloatingWindows().open(session)) {
+        if (!service.getFloatingWindows().open(session, draft)) {
             if (current) setCurrentSession(session);
+            if (draft != null && !draft.isEmpty()) service.showSessionInTab(session, draft);
         } else if (current) {
             // Closes the activity after the last tab.
             selectAfterRemoval(service, session, service.getIndexOfSession(session));
         } else {
             refreshSessionTabs();
         }
+    }
+
+    public void restoreTextDraft() {
+        mActivity.restoreTextDraft();
     }
 
     /** Follow the order on screen, going around the ends. */
