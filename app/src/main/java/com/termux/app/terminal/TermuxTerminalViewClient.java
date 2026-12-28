@@ -41,6 +41,7 @@ import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -153,6 +154,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     @Override
     public void onEmulatorSet() {
+        TerminalView view = mActivity.getTerminalView();
+        if (view.mEmulator != null && mActivity.getTermuxService() != null)
+            mActivity.getTermuxService().startRestoredSessions(view.mEmulator.mColumns, view.mEmulator.mRows,
+                (int) view.mRenderer.getFontWidth(), view.mRenderer.getFontLineSpacing());
+
         if (!mTerminalCursorBlinkerStateAlreadySet) {
             // Start terminal cursor blinking if enabled
             // We need to wait for the first session to be attached that's set in

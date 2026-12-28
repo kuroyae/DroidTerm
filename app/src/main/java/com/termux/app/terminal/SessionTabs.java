@@ -40,7 +40,7 @@ public final class SessionTabs {
     private final ImageButton add, hide;
     private boolean open = true;
     /** Lives as long as the sessions, which outlast the activity when it is closed with Back. */
-    private static final SessionTabState state = new SessionTabState();
+    static final SessionTabState state = new SessionTabState();
     private final Map<String, TerminalSession> sessions = new HashMap<>();
     private final Map<String, View> tabs = new HashMap<>();
     private String selected;
@@ -175,6 +175,8 @@ public final class SessionTabs {
 
     public void output(TerminalSession session) {
         pages.output(session);
+        // The shell may have changed its directory.
+        if (activity.getTermuxService() != null) activity.getTermuxService().saveSessionsSoon();
         if (session != activity.getCurrentSession() && state.unread.add(session.mHandle)) {
             View tab = tabs.get(session.mHandle);
             if (open && tab != null && activity.getTermuxService() != null) bind(tab, session);
@@ -214,6 +216,7 @@ public final class SessionTabs {
         ArrayList<TerminalSession> ordered = new ArrayList<>();
         for (String id : state.order) ordered.add(sessions.get(id));
         pages.sync(ordered, current);
+        service.saveSessionsSoon();
 
         if (ids.isEmpty() || !open) bar.clearSelection();
         if (ids.isEmpty()) {
