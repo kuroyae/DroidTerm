@@ -209,7 +209,7 @@ public final class SessionTabs {
         ink = dark ? 0xfffafaff : 0xff15171c;
         accent = dark ? 0xffbba2ff : 0xff6346c8;
         surface = dark ? 0xff181a24 : 0xffe5e7ef;
-        boolean transparent = wallpaper.getDrawable() != null;
+        boolean transparent = wallpaper.getDrawable() != null || activity.isShowingSystemWallpaper();
         pages.style(ink, accent, surface, transparent);
         ArrayList<TerminalSession> ordered = new ArrayList<>();
         for (String id : state.order) ordered.add(sessions.get(id));

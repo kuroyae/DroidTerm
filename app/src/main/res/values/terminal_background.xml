@@ -1,6 +1,8 @@
 <resources>
     <string name="background_title">Background image</string>
-    <string name="background_summary">Choose an image and adjust darkness and blur</string>
+    <string name="background_summary">Use the device wallpaper or your own image, and adjust darkness and blur</string>
+    <string name="background_system">Use device wallpaper</string>
+    <string name="background_system_summary">Shows your home screen wallpaper behind the terminal. Blur only works with your own image.</string>
     <string name="background_choose">Choose image</string>
     <string name="background_remove">Remove image</string>
     <string name="background_dim">Darkness · %1$d%%</string>

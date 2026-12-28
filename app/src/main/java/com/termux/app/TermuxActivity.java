@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -53,6 +54,7 @@ import com.termux.shared.theme.NightMode;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.TerminalSession;
 import com.termux.app.terminal.SessionTabs;
+import com.termux.app.terminal.TerminalBackground;
 import com.termux.app.terminal.TerminalBackgroundView;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
@@ -171,6 +173,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mTerminalToolbarDefaultHeight;
 
 
+    private boolean mShowsSystemWallpaper;
+
     private static final int CONTEXT_MENU_SELECT_URL_ID = 0;
     private static final int CONTEXT_MENU_SHARE_TRANSCRIPT_ID = 1;
     private static final int CONTEXT_MENU_SHARE_SELECTED_TEXT = 10;
@@ -211,6 +215,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setActivityTheme();
 
         super.onCreate(savedInstanceState);
+
+        TerminalBackground.chooseDefault(this);
+        mShowsSystemWallpaper = TerminalBackground.usesSystemWallpaper(this);
+        if (mShowsSystemWallpaper) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+            getWindow().setFormat(PixelFormat.TRANSLUCENT);
+        }
 
         setContentView(R.layout.activity_termux);
 
@@ -294,6 +305,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             addTermuxActivityRootViewGlobalLayoutListener();
 
         registerTermuxActivityBroadcastReceiver();
+
+        // The window has to be created again to become translucent or opaque.
+        if (mShowsSystemWallpaper != TerminalBackground.usesSystemWallpaper(this)) recreate();
+    }
+
+    /** Whether the window lets the wallpaper of the device through. */
+    public boolean isShowingSystemWallpaper() {
+        return mShowsSystemWallpaper;
     }
 
     @Override
