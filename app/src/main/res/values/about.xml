@@ -1,0 +1,16 @@
+<resources>
+    <string name="about_title">About DroidTerm</string>
+    <string name="about_intro">A terminal for Android with session tabs, custom backgrounds and built-in Termux:API.</string>
+    <string name="about_copy">Copy version %1$s</string>
+    <string name="about_copied">Version copied</string>
+    <string name="about_project">Project</string>
+    <string name="about_source">Source code on GitHub</string>
+    <string name="about_issues">Report a bug</string>
+    <string name="about_license">GPL-3.0 and exceptions</string>
+    <string name="about_device">Device</string>
+    <string name="about_diagnostics">Diagnostics</string>
+    <string name="about_details">App, plugin and device details</string>
+    <string name="about_credits">Based on Termux and Termux:API</string>
+    <string name="about_brand" translatable="false">DroidTerm</string>
+    <string name="about_platform" translatable="false">Android %1$s  ·  API %2$d  ·  %3$s</string>
+</resources>

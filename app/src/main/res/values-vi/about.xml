@@ -1,0 +1,14 @@
+<resources>
+    <string name="about_title">Giới thiệu DroidTerm</string>
+    <string name="about_intro">Trình dòng lệnh cho Android với nhiều tab, hình nền tùy chỉnh và Termux:API tích hợp.</string>
+    <string name="about_copy">Sao chép phiên bản %1$s</string>
+    <string name="about_copied">Đã sao chép phiên bản</string>
+    <string name="about_project">Dự án</string>
+    <string name="about_source">Mã nguồn trên GitHub</string>
+    <string name="about_issues">Báo lỗi</string>
+    <string name="about_license">GPL-3.0 và các ngoại lệ</string>
+    <string name="about_device">Thiết bị</string>
+    <string name="about_diagnostics">Thông tin chẩn đoán</string>
+    <string name="about_details">Chi tiết ứng dụng, tiện ích và thiết bị</string>
+    <string name="about_credits">Phát triển từ Termux và Termux:API</string>
+</resources>

@@ -66,9 +66,9 @@
         <Preference
             app:key="about"
             app:icon="@drawable/ic_ui_info"
-            app:title="@string/about_preference_title"
+            app:title="@string/about_title"
+            app:fragment="com.termux.app.fragments.settings.AboutFragment"
             app:persistent="false"/>
-        <!-- app:layout="@layout/preference_markdown_text" -->
 
         <Preference
             app:key="donate"
