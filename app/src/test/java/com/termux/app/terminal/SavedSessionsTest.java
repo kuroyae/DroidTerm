@@ -3,8 +3,10 @@ package com.termux.app.terminal;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -19,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 public class SavedSessionsTest {
     @Test public void tabsSurviveSavingInOrder() {
         SavedSessions.Entry build = new SavedSessions.Entry();
+        build.id = "a-1";
         build.name = "build \"x\"\n";
         build.directory = "/data/dự án";
         build.pinned = true;
@@ -27,6 +30,7 @@ public class SavedSessionsTest {
 
         List<SavedSessions.Entry> read = SavedSessions.decode(SavedSessions.encode(Arrays.asList(build, plain)));
         assertEquals(2, read.size());
+        assertEquals(build.id, read.get(0).id);
         assertEquals(build.name, read.get(0).name);
         assertEquals(build.directory, read.get(0).directory);
         assertTrue(read.get(0).pinned);
@@ -42,5 +46,14 @@ public class SavedSessionsTest {
         assertTrue(SavedSessions.decode("").isEmpty());
         assertTrue(SavedSessions.decode("{oops").isEmpty());
         assertTrue(SavedSessions.decode(SavedSessions.encode(Collections.emptyList())).isEmpty());
+    }
+
+    @Test public void writingAgainReplacesTheScreen() {
+        File directory = new File(RuntimeEnvironment.getApplication().getCacheDir(), "sessions");
+        assertEquals("", SavedSessions.read(directory, "a"));
+        SavedSessions.write(directory, "a", "a much longer first screen");
+        SavedSessions.write(directory, "a", "── ngắn ──");
+        assertEquals("── ngắn ──", SavedSessions.read(directory, "a"));
+        assertEquals(1, directory.list().length);
     }
 }

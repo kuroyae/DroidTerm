@@ -82,6 +82,8 @@ public final class TerminalSession extends TerminalOutput {
 
     private static final String LOG_TAG = "TerminalSession";
 
+    private String mInitialOutput;
+
     public TerminalSession(String shellPath, String cwd, String[] args, String[] env, Integer transcriptRows, TerminalSessionClient client) {
         this.mShellPath = shellPath;
         this.mCwd = cwd;
@@ -100,6 +102,11 @@ public final class TerminalSession extends TerminalOutput {
 
         if (mEmulator != null)
             mEmulator.updateTerminalSessionClient(client);
+    }
+
+    /** Set output to show above that of the shell. Has no effect once the shell started. */
+    public void setInitialOutput(String output) {
+        mInitialOutput = output;
     }
 
     /** Inform the attached pty of the new size and reflow or initialize the emulator. */
@@ -125,6 +132,11 @@ public final class TerminalSession extends TerminalOutput {
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        if (mInitialOutput != null) {
+            byte[] output = mInitialOutput.getBytes(StandardCharsets.UTF_8);
+            mEmulator.append(output, output.length);
+            mInitialOutput = null;
+        }
 
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
