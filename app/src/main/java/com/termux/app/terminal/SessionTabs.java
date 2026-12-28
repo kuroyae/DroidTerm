@@ -6,9 +6,11 @@ import android.animation.ObjectAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -306,7 +308,15 @@ public final class SessionTabs {
             v.animate().translationX(0f).setDuration(SessionTabBar.MOVE_MS)
                 .setInterpolator(SessionTabBar.EASE).start();
         });
-        tab.setOnClickListener(v -> client.setCurrentSession(session));
+        long[] lastTap = {Long.MIN_VALUE / 2};
+        tab.setOnClickListener(v -> {
+            // The first tap still switches at once instead of waiting for a second one.
+            long now = SystemClock.uptimeMillis();
+            boolean twice = now - lastTap[0] <= ViewConfiguration.getDoubleTapTimeout();
+            lastTap[0] = twice ? Long.MIN_VALUE / 2 : now;
+            if (twice) client.openInWindow(session);
+            else client.setCurrentSession(session);
+        });
         tab.findViewById(R.id.tab_close_button).setOnClickListener(v -> close(session));
         tab.setOnLongClickListener(v -> showMenu(v, session));
         return tab;
@@ -389,10 +399,6 @@ public final class SessionTabs {
             });
         if (session.isRunning()) popup.getMenu().add(R.string.tab_duplicate).setOnMenuItemClickListener(item -> {
             if (sessions.containsKey(id)) client.addNewSession(false, null, session);
-            return true;
-        });
-        popup.getMenu().add(R.string.window_open).setOnMenuItemClickListener(item -> {
-            if (sessions.containsKey(id)) client.openInWindow(session);
             return true;
         });
         popup.getMenu().add(R.string.tab_close).setOnMenuItemClickListener(item -> {

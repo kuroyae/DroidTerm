@@ -1025,12 +1025,34 @@ public final class TerminalView extends View {
         updateSize();
     }
 
+    /**
+     * Give the terminal the size that this view will have at the end of an animation or drag, so that
+     * programs are resized once rather than for every frame.
+     */
+    public void holdSize(int width, int height) {
+        mHeldWidth = Math.max(1, width);
+        mHeldHeight = Math.max(1, height);
+        updateSize();
+    }
+
+    /** Follow the size of the view again. */
+    public void releaseSize() {
+        mHeldWidth = mHeldHeight = 0;
+        updateSize();
+    }
+
+    private int mHeldWidth, mHeldHeight;
+
     /** Check if the terminal size in rows and columns should be updated. */
     public void updateSize() {
         mTrail.reset();
         int viewWidth = getWidth();
         int viewHeight = getHeight();
         if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
+        if (mHeldWidth > 0) {
+            viewWidth = mHeldWidth;
+            viewHeight = mHeldHeight;
+        }
 
         // Set to 80 and 24 if you want to enable vttest.
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));

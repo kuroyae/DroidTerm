@@ -5,23 +5,21 @@
     android:clipToPadding="false"
     android:layoutDirection="ltr">
 
-    <!-- The padding keeps the outline visible. -->
     <LinearLayout
         android:id="@+id/floating_frame"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clickable="true"
-        android:orientation="vertical"
-        android:padding="1dp">
+        android:orientation="vertical">
 
         <LinearLayout
             android:id="@+id/floating_title"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="36dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="2dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="6dp">
 
             <ImageView
                 android:id="@+id/floating_prompt"
@@ -63,12 +61,12 @@
                     android:src="@drawable/ic_window_minimize" />
 
                 <ImageButton
-                    android:id="@+id/floating_maximize"
+                    android:id="@+id/floating_to_tab"
                     android:layout_width="36dp"
                     android:layout_height="match_parent"
                     android:background="?android:attr/selectableItemBackground"
-                    android:contentDescription="@string/window_maximize"
-                    android:src="@drawable/ic_window_maximize" />
+                    android:contentDescription="@string/window_to_tab"
+                    android:src="@drawable/ic_window_to_tab" />
 
                 <ImageButton
                     android:id="@+id/floating_close"
@@ -114,7 +112,7 @@
             android:id="@+id/floating_terminal"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginHorizontal="4dp"
+            android:layout_marginHorizontal="8dp"
             android:layout_weight="1"
             android:defaultFocusHighlightEnabled="false"
             android:focusableInTouchMode="true"
@@ -126,14 +124,14 @@
             android:id="@+id/floating_extra_keys"
             style="?android:attr/buttonBarStyle"
             android:layout_width="match_parent"
-            android:layout_height="37.5dp"
+            android:layout_height="30dp"
             android:orientation="horizontal" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/floating_bubble"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:padding="14dp"
         android:src="@drawable/ic_tab_prompt"
         android:visibility="gone"

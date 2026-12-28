@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -13,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -20,10 +22,10 @@ import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
+import android.view.animation.AnimationUtils;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -34,6 +36,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
@@ -56,19 +59,36 @@ import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
 import com.termux.view.TerminalView;
 
+import java.lang.reflect.Field;
+
 /**
  * A terminal in a window over other apps, with a title bar like on a desktop. The transparent border
  * around the visible frame holds the shadow and is where the window is resized.
  */
 public final class FloatingWindow extends FrameLayout {
-    private static final int BORDER_DP = 14, CORNER_DP = 30, SNAP_DP = 10;
+    private static final int BORDER_DP = 14, CORNER_DP = 30, SNAP_DP = 10, BUBBLE_DP = 48;
+    private static final int OPEN_MS = 200, CLOSE_MS = 150, MINIMIZE_MS = 240;
 
     private final WindowManager manager;
     private final InputMethodManager keyboard;
     private final TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
     private final WindowManager.LayoutParams params = new WindowManager.LayoutParams();
-    private final FloatingBounds bounds = new FloatingBounds(dp(170), dp(130), dp(34));
+    private final FloatingBounds bounds = new FloatingBounds(dp(170), dp(130), dp(36));
+    /** What the system was told last. */
+    private final WindowManager.LayoutParams applied = new WindowManager.LayoutParams();
+    /** How far x, y, width and height still are from the bounds, in units of 1000 dp. */
+    private final StripMotion[] offsets = {new StripMotion(), new StripMotion(), new StripMotion(), new StripMotion()};
+    private final Runnable tick = this::tick, readKeyboard = this::readKeyboard;
     private final int touchSlop;
+    /**
+     * Whether the window covers the screen while only the frame inside moves. The system would apply a
+     * new position and a new size of the window at different times, which makes the frame shake.
+     */
+    private boolean staged;
+    private boolean closing;
+    private long lastTick;
+    /** Ends the animation to or from the bubble. */
+    private Runnable transition;
 
     private FloatingWindows windows;
     private TerminalSession session;
@@ -110,7 +130,7 @@ public final class FloatingWindow extends FrameLayout {
 
         findViewById(R.id.floating_menu).setOnClickListener(v -> showMenu());
         findViewById(R.id.floating_minimize).setOnClickListener(v -> setMinimized(true));
-        findViewById(R.id.floating_maximize).setOnClickListener(v -> toggleMaximized());
+        findViewById(R.id.floating_to_tab).setOnClickListener(v -> windows.moveToTab(this));
         findViewById(R.id.floating_close).setOnClickListener(v -> askToClose());
         findViewById(R.id.floating_copy).setOnClickListener(v -> {
             String text = terminal.getSelectedText();
@@ -149,6 +169,7 @@ public final class FloatingWindow extends FrameLayout {
         } else if (Build.VERSION.SDK_INT >= 28) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        disableMoveAnimation();
 
         Rect area = area();
         bounds.setArea(area.left, area.top, area.right, area.bottom);
@@ -170,7 +191,29 @@ public final class FloatingWindow extends FrameLayout {
         updateTitle();
         updateStyle();
         updateParams();
+        applied.copyFrom(params);
         manager.addView(this, params);
+        if (animates()) {
+            frame.setAlpha(0f);
+            frame.setScaleX(0.85f);
+            frame.setScaleY(0.85f);
+            frame.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(OPEN_MS).setInterpolator(SessionTabBar.EASE);
+        }
+    }
+
+    /** Otherwise the system slides the window to each new position, behind the finger. */
+    @SuppressLint({"DiscouragedPrivateApi", "SoonBlockedPrivateApi"})
+    private void disableMoveAnimation() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            params.setCanPlayMoveAnimation(false);
+            return;
+        }
+        try {
+            Field flags = WindowManager.LayoutParams.class.getField("privateFlags");
+            flags.setInt(params, flags.getInt(params) | 0x40); // PRIVATE_FLAG_NO_MOVE_ANIMATION
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // The window still works, only less smoothly.
+        }
     }
 
     private void setUpExtraKeys(boolean show) {
@@ -179,20 +222,54 @@ public final class FloatingWindow extends FrameLayout {
             extraKeys.setVisibility(GONE);
             return;
         }
-        float row = 37.5f * getResources().getDisplayMetrics().density;
+        // Lower than in the app, as the window has less room.
+        float row = 30 * getResources().getDisplayMetrics().density;
         extraKeys.getLayoutParams().height =
             Math.round(row * info.getMatrix().length * properties.getTerminalToolbarHeightScaleFactor());
         extraKeys.setExtraKeysViewClient(new ExtraKeys(terminal));
         extraKeys.setButtonTextAllCaps(properties.shouldExtraKeysTextBeAllCaps());
         extraKeys.reload(info, row);
         extraKeys.setVisibility(show ? VISIBLE : GONE);
+        fitExtraKeys();
+    }
+
+    /** Keep the labels inside their keys in narrow windows. */
+    private void fitExtraKeys() {
+        if (extraKeys.getChildCount() == 0) return;
+        float key = bounds.width / getResources().getDisplayMetrics().density / extraKeys.getColumnCount();
+        float size = Math.max(6, Math.min(key * 0.23f, 12));
+        for (int i = 0; i < extraKeys.getChildCount(); i++) {
+            TextView button = (TextView) extraKeys.getChildAt(i);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
+            button.setLetterSpacing(0);
+        }
     }
 
     /** Close the window but leave the session alone. */
     void dismiss() {
         active = false;
+        closing = true;
+        removeCallbacks(tick);
         terminal.setTerminalCursorBlinkerState(false, true);
-        if (isAttachedToWindow()) manager.removeView(this);
+        if (!isAttachedToWindow()) return;
+        if (!animates()) {
+            manager.removeView(this);
+            return;
+        }
+        applyParams();
+        for (View view : new View[]{frame, bubble}) {
+            view.setPivotX(view.getWidth() / 2f);
+            view.setPivotY(view.getHeight() / 2f);
+            view.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(CLOSE_MS).setInterpolator(SessionTabBar.EASE);
+        }
+        // Unlike the end of the animation, this also comes when the screen is off.
+        postDelayed(() -> {
+            if (isAttachedToWindow()) manager.removeView(this);
+        }, CLOSE_MS + 20);
+    }
+
+    private static boolean animates() {
+        return Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled();
     }
 
     /** Windows of the same type are stacked in the order in which they were added. */
@@ -224,6 +301,26 @@ public final class FloatingWindow extends FrameLayout {
         return new Rect(0, id == 0 ? 0 : getResources().getDimensionPixelSize(id), size.x, size.y);
     }
 
+    @SuppressWarnings("deprecation")
+    private Rect screen() {
+        if (Build.VERSION.SDK_INT >= 30) return manager.getCurrentWindowMetrics().getBounds();
+        Point size = new Point();
+        manager.getDefaultDisplay().getRealSize(size);
+        return new Rect(0, 0, size.x, size.y);
+    }
+
+    /** Where the frame belongs, as x, y, width and height. */
+    private int[] target() {
+        return new int[]{bounds.x, bounds.shownTop(keyboardTop), bounds.width, bounds.shownHeight(keyboardTop)};
+    }
+
+    /** Where the frame is now. */
+    private int[] shown() {
+        int[] shown = target();
+        for (int i = 0; i < 4; i++) shown[i] += Math.round(offsets[i].value * dp(1000));
+        return shown;
+    }
+
     private void updateParams() {
         int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
@@ -232,83 +329,242 @@ public final class FloatingWindow extends FrameLayout {
             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         // Otherwise the window would take the keys and the keyboard from the app below.
         if (!active || minimized) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        if (closing) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         params.flags = flags;
-        if (minimized) {
-            params.x = bubbleX;
-            params.y = bubbleY;
-            params.width = params.height = dp(48);
-            return;
+
+        int[] shown = shown();
+        int left, top;
+        if (staged) {
+            Rect screen = screen();
+            params.x = left = screen.left;
+            params.y = top = screen.top;
+            params.width = screen.width();
+            params.height = screen.height();
+        } else if (minimized) {
+            params.x = left = bubbleX;
+            params.y = top = bubbleY;
+            params.width = params.height = dp(BUBBLE_DP);
+        } else {
+            int border = bounds.snap == FloatingBounds.FREE ? dp(BORDER_DP) : 0;
+            params.x = left = shown[0] - border;
+            params.y = top = shown[1] - border;
+            params.width = shown[2] + 2 * border;
+            params.height = shown[3] + 2 * border;
         }
-        int border = bounds.snap == FloatingBounds.FREE ? dp(BORDER_DP) : 0;
-        FrameLayout.LayoutParams inner = (FrameLayout.LayoutParams) frame.getLayoutParams();
-        if (inner.leftMargin != border) {
-            inner.setMargins(border, border, border, border);
-            frame.setLayoutParams(inner);
-            updateFrame();
-        }
-        params.x = bounds.x - border;
-        params.y = bounds.shownTop(keyboardTop) - border;
-        params.width = bounds.width + 2 * border;
-        params.height = bounds.shownHeight(keyboardTop) + 2 * border;
+        if (!minimized || staged) place(frame, shown[0] - left, shown[1] - top, shown[2], shown[3]);
+        if (minimized || staged) place(bubble, bubbleX - left, bubbleY - top, dp(BUBBLE_DP), dp(BUBBLE_DP));
+    }
+
+    private static void place(View view, int x, int y, int width, int height) {
+        FrameLayout.LayoutParams layout = (FrameLayout.LayoutParams) view.getLayoutParams();
+        if (layout.leftMargin == x && layout.topMargin == y && layout.width == width && layout.height == height) return;
+        layout.gravity = Gravity.TOP | Gravity.LEFT;
+        layout.setMargins(x, y, 0, 0);
+        layout.width = width;
+        layout.height = height;
+        view.setLayoutParams(layout);
     }
 
     private void applyParams() {
         updateParams();
-        if (isAttachedToWindow()) manager.updateViewLayout(this, params);
+        if (isAttachedToWindow() && applied.copyFrom(params) != 0) manager.updateViewLayout(this, params);
+    }
+
+    // Animations
+
+    private void setStaged(boolean stage) {
+        if (staged == stage) return;
+        staged = stage;
+        updateFrame();
+        applyParams();
+    }
+
+    /** Change the bounds and let the frame spring to them from wherever it is now. */
+    private void animate(Runnable change) {
+        endTransition();
+        if (!animates() || minimized || closing || !isAttachedToWindow() || frame.getWidth() == 0) {
+            change.run();
+            updateFrame();
+            applyParams();
+            fitExtraKeys();
+            return;
+        }
+        int[] from = shown();
+        change.run();
+        int[] to = target();
+        boolean moves = false;
+        for (int i = 0; i < 4; i++) {
+            offsets[i].value = (from[i] - to[i]) / (float) dp(1000);
+            moves |= from[i] != to[i];
+        }
+        if (!moves) {
+            applyParams();
+            return;
+        }
+        holdTerminal(to[2], to[3]);
+        setStaged(true);
+        removeCallbacks(tick);
+        lastTick = 0;
+        postOnAnimation(tick);
+    }
+
+    private void holdTerminal(int frameWidth, int frameHeight) {
+        terminal.holdSize(terminal.getWidth() + frameWidth - frame.getWidth(),
+            terminal.getHeight() + frameHeight - frame.getHeight());
+    }
+
+    private void tick() {
+        if (closing) return;
+        long now = AnimationUtils.currentAnimationTimeMillis();
+        float seconds = lastTick == 0 ? 0.008f : Math.min(now - lastTick, 32) / 1000f;
+        lastTick = now;
+        boolean atRest = true;
+        for (StripMotion offset : offsets) {
+            offset.step(seconds);
+            atRest &= offset.atRest();
+        }
+        if (atRest) settle();
+        else {
+            applyParams();
+            postOnAnimation(tick);
+        }
+    }
+
+    /** Shrink the window to the frame again. */
+    private void settle() {
+        removeCallbacks(tick);
+        for (StripMotion offset : offsets) offset.jump();
+        fitExtraKeys();
+        setStaged(false);
+        // Once the last layout is done.
+        post(() -> {
+            if (!staged) terminal.releaseSize();
+            raiseWhenIdle();
+        });
+    }
+
+    private void endTransition() {
+        if (transition == null) return;
+        Runnable end = transition;
+        transition = null;
+        removeCallbacks(end);
+        end.run();
     }
 
     @Override protected void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        endTransition();
         Rect area = area();
         bounds.setArea(area.left, area.top, area.right, area.bottom);
         moveBubble(bubbleX, bubbleY);
         applyParams();
+        settle();
     }
 
     @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        WindowInsetsCompat compat = WindowInsetsCompat.toWindowInsetsCompat(insets, this);
+        // The insets fit the new size of the window, which is only laid out later.
+        removeCallbacks(readKeyboard);
+        post(readKeyboard);
+        return insets;
+    }
+
+    private void readKeyboard() {
+        WindowInsetsCompat compat = ViewCompat.getRootWindowInsets(this);
+        if (compat == null || closing) return;
         int top = keyboardTop;
         if (!active || minimized || !compat.isVisible(WindowInsetsCompat.Type.ime())) {
             top = FloatingBounds.NO_KEYBOARD;
         } else {
             // This is only the part of the window that is covered, so it is 0 after moving away.
             int covered = compat.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-            if (covered > 0) top = params.y + params.height - covered;
+            int[] location = new int[2];
+            getLocationOnScreen(location);
+            if (covered > 0) top = location[1] + getHeight() - covered;
         }
-        if (top != keyboardTop) {
-            keyboardTop = top;
-            // Not during the layout pass that delivers the insets.
-            post(this::applyParams);
-        }
-        return insets;
+        setKeyboardTop(top);
+    }
+
+    private void setKeyboardTop(int top) {
+        // The finger decides while it holds an edge.
+        if (top == keyboardTop || resizing != 0) return;
+        animate(() -> keyboardTop = top);
     }
 
     void toggleMaximized() {
-        bounds.snapTo(bounds.snap == FloatingBounds.FREE ? FloatingBounds.FULL : FloatingBounds.FREE);
-        applyParams();
+        animate(() -> bounds.snapTo(bounds.snap == FloatingBounds.FREE ? FloatingBounds.FULL : FloatingBounds.FREE));
     }
 
     /** The terminal is hidden rather than made smaller, so programs do not notice. */
     void setMinimized(boolean minimize) {
-        if (minimized == minimize) return;
-        minimized = minimize;
+        if (minimized == minimize || closing) return;
+        endTransition();
+        if (staged) settle();
+        int[] from = shown();
         terminal.stopTextSelectionMode();
-        frame.setVisibility(minimize ? GONE : VISIBLE);
-        bubble.setVisibility(minimize ? VISIBLE : GONE);
-        bubble.setContentDescription(getContext().getString(R.string.window_restore, name()));
         if (minimize) {
             keyboard.hideSoftInputFromWindow(getWindowToken(), 0);
-            keyboardTop = FloatingBounds.NO_KEYBOARD;
             windows.unfocus(this);
+            // The keyboard may have let go of the window, but there is no need to show that.
+            if (staged) settle();
         }
+        minimized = minimize;
+        bubble.setContentDescription(getContext().getString(R.string.window_restore, name()));
         updateBlinker();
-        applyParams();
+        transition = () -> {
+            for (View view : new View[]{frame, bubble}) {
+                view.animate().cancel();
+                view.setAlpha(1f);
+                view.setScaleX(1f);
+                view.setScaleY(1f);
+                view.setTranslationX(0);
+                view.setTranslationY(0);
+            }
+            frame.setVisibility(minimized ? GONE : VISIBLE);
+            bubble.setVisibility(minimized ? VISIBLE : GONE);
+            setStaged(false);
+            applyParams();
+        };
+        if (!animates() || !isAttachedToWindow()) {
+            endTransition();
+            return;
+        }
+
+        frame.setVisibility(VISIBLE);
+        bubble.setVisibility(VISIBLE);
+        setStaged(true);
+        int[] to = shown();
+        float bubbleSize = dp(BUBBLE_DP), scaleX = bubbleSize / to[2], scaleY = bubbleSize / to[3];
+        float dx = bubbleX + bubbleSize / 2 - to[0] - to[2] / 2f, dy = bubbleY + bubbleSize / 2 - to[1] - to[3] / 2f;
+        // Scale around the middle even before the frame is laid out.
+        frame.setPivotX(to[2] / 2f);
+        frame.setPivotY(to[3] / 2f);
+        pose(frame, minimize ? 0 : dx, minimize ? from[1] - to[1] : dy, minimize ? 1 : scaleX, minimize ? 1 : scaleY, minimize ? 1 : 0);
+        pose(bubble, 0, 0, minimize ? 0.5f : 1, minimize ? 0.5f : 1, minimize ? 0 : 1);
+        frame.animate().translationX(minimize ? dx : 0).translationY(minimize ? dy : 0)
+            .scaleX(minimize ? scaleX : 1).scaleY(minimize ? scaleY : 1).alpha(minimize ? 0 : 1)
+            .setDuration(MINIMIZE_MS).setInterpolator(SessionTabBar.EASE);
+        bubble.animate().scaleX(minimize ? 1 : 0.5f).scaleY(minimize ? 1 : 0.5f).alpha(minimize ? 1 : 0)
+            .setDuration(MINIMIZE_MS).setInterpolator(SessionTabBar.EASE);
+        Runnable end = transition;
+        postDelayed(transition = () -> {
+            transition = null;
+            end.run();
+        }, MINIMIZE_MS + 20);
+    }
+
+    private static void pose(View view, float x, float y, float scaleX, float scaleY, float alpha) {
+        view.animate().cancel();
+        view.setTranslationX(x);
+        view.setTranslationY(y);
+        view.setScaleX(scaleX);
+        view.setScaleY(scaleY);
+        view.setAlpha(alpha);
     }
 
     private void moveBubble(int x, int y) {
         Rect area = area();
-        bubbleX = Math.max(area.left, Math.min(x, area.right - dp(48)));
-        bubbleY = Math.max(area.top, Math.min(y, area.bottom - dp(48)));
+        bubbleX = Math.max(area.left, Math.min(x, area.right - dp(BUBBLE_DP)));
+        bubbleY = Math.max(area.top, Math.min(y, area.bottom - dp(BUBBLE_DP)));
     }
 
     // Focus
@@ -323,8 +579,8 @@ public final class FloatingWindow extends FrameLayout {
             requestApplyInsets();
         } else {
             keyboardWanted = false;
-            keyboardTop = FloatingBounds.NO_KEYBOARD;
             terminal.stopTextSelectionMode();
+            setKeyboardTop(FloatingBounds.NO_KEYBOARD);
         }
         updateStyle();
         updateBlinker();
@@ -345,7 +601,8 @@ public final class FloatingWindow extends FrameLayout {
     }
 
     private void raiseWhenIdle() {
-        if (isAttachedToWindow() && active && !menuOpen && !terminal.isSelectingText()) windows.raise(this);
+        if (dragging || resizing != 0) return;
+        if (isAttachedToWindow() && active && !staged && !menuOpen && !terminal.isSelectingText()) windows.raise(this);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -412,7 +669,7 @@ public final class FloatingWindow extends FrameLayout {
                         dragging = true;
                         // Continue from where the keyboard has pushed the window.
                         if (bounds.snap == FloatingBounds.FREE) bounds.moveTo(bounds.x, bounds.shownTop(keyboardTop));
-                        else bounds.tearOff(downX);
+                        else animate(() -> bounds.tearOff(downX));
                         start = bounds.copy();
                     }
                     bounds.moveTo(start.x + Math.round(x - downX), start.y + Math.round(y - downY));
@@ -423,9 +680,10 @@ public final class FloatingWindow extends FrameLayout {
                         int target = bounds.snapAt(x, y, dp(SNAP_DP));
                         if (target != FloatingBounds.FREE) {
                             // Restoring the window should not put it halfway off the screen.
-                            bounds.moveTo(start.x, start.y);
-                            bounds.snapTo(target);
-                            applyParams();
+                            animate(() -> {
+                                bounds.moveTo(start.x, start.y);
+                                bounds.snapTo(target);
+                            });
                         }
                     }
                     dragging = false;
@@ -471,12 +729,16 @@ public final class FloatingWindow extends FrameLayout {
     private int edgesAt(float x, float y) {
         if (minimized || bounds.snap != FloatingBounds.FREE) return 0;
         int border = dp(BORDER_DP), corner = dp(CORNER_DP);
-        if (x >= border && y >= border && x < getWidth() - border && y < getHeight() - border) return 0;
+        x -= frame.getLeft() - border;
+        y -= frame.getTop() - border;
+        int width = frame.getWidth() + 2 * border, height = frame.getHeight() + 2 * border;
+        if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+        if (x >= border && y >= border && x < width - border && y < height - border) return 0;
         int edges = 0;
         if (x < corner) edges |= FloatingBounds.LEFT;
-        else if (x >= getWidth() - corner) edges |= FloatingBounds.RIGHT;
+        else if (x >= width - corner) edges |= FloatingBounds.RIGHT;
         if (y < corner) edges |= FloatingBounds.TOP;
-        else if (y >= getHeight() - corner) edges |= FloatingBounds.BOTTOM;
+        else if (y >= height - corner) edges |= FloatingBounds.BOTTOM;
         return edges;
     }
 
@@ -485,7 +747,9 @@ public final class FloatingWindow extends FrameLayout {
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                endTransition();
                 resizing = edgesAt(event.getX(), event.getY());
+                if (staged) settle();
                 downX = event.getRawX();
                 downY = event.getRawY();
                 if (isKeyboardShown()) {
@@ -495,19 +759,30 @@ public final class FloatingWindow extends FrameLayout {
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (resizing == 0) break;
+                if (!staged) {
+                    // Programs hear about the new size when the finger lets go.
+                    terminal.holdSize(terminal.getWidth(), terminal.getHeight());
+                    setStaged(true);
+                }
                 bounds.resize(start, resizing, Math.round(event.getRawX() - downX), Math.round(event.getRawY() - downY));
                 applyParams();
                 break;
             case MotionEvent.ACTION_UP:
                 if (resizing != 0) windows.settings().edit()
                     .putInt("width", bounds.width).putInt("height", bounds.height).apply();
-                resizing = 0;
+                endResize();
                 break;
             case MotionEvent.ACTION_CANCEL:
-                resizing = 0;
+                endResize();
                 break;
         }
         return true;
+    }
+
+    private void endResize() {
+        resizing = 0;
+        if (staged) settle();
+        requestApplyInsets();
     }
 
     @Override public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) {
@@ -547,15 +822,16 @@ public final class FloatingWindow extends FrameLayout {
         boolean dark = ColorUtils.calculateLuminance(background) < 0.24;
         int ink = dark ? 0xfffafaff : 0xff15171c;
         int accent = dark ? 0xffbba2ff : 0xff6346c8;
-        int surface = dark ? 0xff181a24 : 0xffe5e7ef;
+        // One surface from the title to the keys, so that nothing cuts through the corners.
+        int surface = ColorUtils.setAlphaComponent(background, 255);
         int text = active ? ink : ColorUtils.blendARGB(surface, ink, 0.6f);
-        title.setBackgroundColor(surface);
         label.setTextColor(text);
         prompt.setColorFilter(active ? accent : text);
-        for (int id : new int[]{R.id.floating_menu, R.id.floating_minimize, R.id.floating_maximize, R.id.floating_close})
+        for (int id : new int[]{R.id.floating_menu, R.id.floating_minimize, R.id.floating_to_tab, R.id.floating_close})
             ((ImageButton) findViewById(id)).setColorFilter(text);
         ((TextView) findViewById(R.id.floating_copy)).setTextColor(accent);
         ((TextView) findViewById(R.id.floating_paste)).setTextColor(accent);
+        // The labels are always light.
         extraKeys.setBackgroundColor(dark ? 0 : 0xff2a2d3a);
 
         GradientDrawable circle = new GradientDrawable();
@@ -570,13 +846,20 @@ public final class FloatingWindow extends FrameLayout {
 
     private void updateFrame() {
         boolean dark = ColorUtils.calculateLuminance(background) < 0.24;
+        // Snapped windows meet the edges of the screen, but only once they have arrived.
+        float radius = bounds.snap == FloatingBounds.FREE || staged ? dp(16) : 0;
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(ColorUtils.setAlphaComponent(background, 255));
-        if (bounds.snap == FloatingBounds.FREE) shape.setCornerRadius(dp(12));
-        // The border shows which window gets the keys.
-        int accent = dark ? 0xffbba2ff : 0xff6346c8;
-        shape.setStroke(dp(1), active ? accent : dark ? 0xff3a3d4a : 0xffb4b8c6);
+        shape.setCornerRadius(radius);
         frame.setBackground(shape);
+        // Drawn over the content, so that the line stays whole around the corners.
+        // It shows which window gets the keys.
+        if (Build.VERSION.SDK_INT >= 23) {
+            GradientDrawable outline = new GradientDrawable();
+            outline.setCornerRadius(radius);
+            outline.setStroke(dp(1.25f), active ? dark ? 0xccbba2ff : 0xcc6346c8 : dark ? 0x30ffffff : 0x30000000);
+            frame.setForeground(outline);
+        }
         frame.setElevation(dp(active ? 8 : 4));
     }
 
@@ -614,7 +897,7 @@ public final class FloatingWindow extends FrameLayout {
         boolean keyboardShown = isKeyboardShown();
         PopupMenu popup = new PopupMenu(getContext(), findViewById(R.id.floating_menu));
         add(popup, R.string.window_new, () -> windows.openNew(session));
-        add(popup, R.string.window_to_tab, () -> windows.moveToTab(this));
+        add(popup, R.string.window_maximize, this::toggleMaximized);
         add(popup, R.string.window_paste, this::paste);
         add(popup, R.string.action_toggle_soft_keyboard, () -> toggleKeyboard(keyboardShown));
         if (extraKeys.getChildCount() > 0) add(popup, R.string.action_toggle_toolbar, () ->
