@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -9,14 +10,46 @@ final class SessionTabState {
     final Set<String> pinned = new HashSet<>();
     final Set<String> unread = new HashSet<>();
     final List<String> order = new ArrayList<>();
+    /** The current session, or the one to show next once it closed. New sessions go to its right. */
+    String anchor;
 
     void sync(List<String> handles, String current) {
         pinned.retainAll(handles);
         unread.retainAll(handles);
         unread.remove(current);
-        order.clear();
-        for (String handle : handles) if (pinned.contains(handle)) order.add(handle);
-        for (String handle : handles) if (!pinned.contains(handle)) order.add(handle);
+        if (!handles.contains(anchor)) anchor = survivor(handles);
+        order.retainAll(handles);
+        int next = order.indexOf(anchor) + 1;
+        for (String handle : handles) {
+            if (!order.contains(handle)) order.add(anchor == null ? order.size() : next++, handle);
+        }
+        // This sort is stable, so it only brings the pinned sessions to the front.
+        Collections.sort(order, (a, b) -> Boolean.compare(pinned.contains(b), pinned.contains(a)));
+        if (handles.contains(current)) anchor = current;
+    }
+
+    /** The closest session still open to the right of the anchor, or else to its left. */
+    private String survivor(List<String> handles) {
+        int index = order.indexOf(anchor);
+        if (index < 0) return null;
+        for (int i = index + 1; i < order.size(); i++) if (handles.contains(order.get(i))) return order.get(i);
+        for (int i = index - 1; i >= 0; i--) if (handles.contains(order.get(i))) return order.get(i);
+        return null;
+    }
+
+    /** Pinned sessions stay in front of the others. */
+    boolean move(String handle, int target) {
+        int index = order.indexOf(handle);
+        if (index < 0 || target < 0 || target >= order.size() || target == index ||
+            pinned.contains(handle) != pinned.contains(order.get(target))) return false;
+        order.add(target, order.remove(index));
+        return true;
+    }
+
+    /** Like {@link #adjacent}, but goes around the ends. */
+    String cycle(String current, int direction) {
+        int index = order.indexOf(current);
+        return index < 0 ? null : order.get((index + direction + order.size()) % order.size());
     }
 
     String adjacent(String current, int direction) {

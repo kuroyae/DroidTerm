@@ -814,6 +814,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSessionTabs != null) mSessionTabs.toggle();
     }
 
+    public SessionTabs getSessionTabs() {
+        return mSessionTabs;
+    }
+
     public void toggleOverview() {
         if (mSessionTabs != null) mSessionTabs.setOverview(!mSessionTabs.isOverview());
     }

@@ -30,7 +30,6 @@ import java.util.Map;
 
 /** A visual ordering only. Numeric shortcuts keep service indices. */
 public final class SessionTabs {
-    private static final String PINNED = "tabs.pinned", UNREAD = "tabs.unread";
     private final TermuxActivity activity;
     private final TermuxTerminalSessionActivityClient client;
     private final SessionTabBar bar;
@@ -40,7 +39,8 @@ public final class SessionTabs {
     private final SessionStripView pages;
     private final ImageButton add, hide;
     private boolean open = true;
-    private final SessionTabState state = new SessionTabState();
+    /** Lives as long as the sessions, which outlast the activity when it is closed with Back. */
+    private static final SessionTabState state = new SessionTabState();
     private final Map<String, TerminalSession> sessions = new HashMap<>();
     private final Map<String, View> tabs = new HashMap<>();
     private String selected;
@@ -66,6 +66,14 @@ public final class SessionTabs {
                 return SessionTabs.this.showMenu(anchor, session);
             }
 
+            @Override public void close(TerminalSession session) {
+                SessionTabs.this.close(session);
+            }
+
+            @Override public void move(TerminalSession session, int index) {
+                if (state.move(session.mHandle, index)) refresh();
+            }
+
             @Override public String name(TerminalSession session) {
                 return SessionTabs.this.name(session);
             }
@@ -82,11 +90,7 @@ public final class SessionTabs {
             activity.showNewSessionDialog();
             return true;
         });
-        if (saved != null) {
-            open = saved.getBoolean("tabs.open", true);
-            if (saved.containsKey(PINNED)) state.pinned.addAll(saved.getStringArrayList(PINNED));
-            if (saved.containsKey(UNREAD)) state.unread.addAll(saved.getStringArrayList(UNREAD));
-        }
+        if (saved != null) open = saved.getBoolean("tabs.open", true);
         scroll.setSwipeListener(new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent start, MotionEvent end, float vx, float vy) {
                 if (start == null || Math.abs(vx) <= Math.abs(vy) ||
@@ -131,6 +135,17 @@ public final class SessionTabs {
         client.setCurrentSession(sessions.get(state.adjacent(selected, direction)));
     }
 
+    /** Like {@link #selectAdjacent}, but goes around the ends. */
+    void selectNext(int direction) {
+        client.setCurrentSession(sessions.get(state.cycle(selected, direction)));
+    }
+
+    /** The session to show once the current one closed. */
+    TerminalSession successor() {
+        refresh();
+        return sessions.get(state.anchor);
+    }
+
     public void setOpen(boolean show) {
         if (open == show) return;
         bar.animate().cancel();
@@ -156,8 +171,6 @@ public final class SessionTabs {
 
     public void save(Bundle out) {
         out.putBoolean("tabs.open", open);
-        out.putStringArrayList(PINNED, new ArrayList<>(state.pinned));
-        out.putStringArrayList(UNREAD, new ArrayList<>(state.unread));
     }
 
     public void output(TerminalSession session) {

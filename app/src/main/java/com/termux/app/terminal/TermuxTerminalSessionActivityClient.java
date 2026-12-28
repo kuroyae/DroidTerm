@@ -292,22 +292,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         updateBackgroundColor();
     }
 
+    /** Follow the order on screen, going around the ends. */
     public void switchToSession(boolean forward) {
-        TermuxService service = mActivity.getTermuxService();
-        if (service == null) return;
-
-        TerminalSession currentTerminalSession = mActivity.getCurrentSession();
-        int index = service.getIndexOfSession(currentTerminalSession);
-        int size = service.getTermuxSessionsSize();
-        if (forward) {
-            if (++index >= size) index = 0;
-        } else {
-            if (--index < 0) index = size - 1;
-        }
-
-        TermuxSession termuxSession = service.getTermuxSession(index);
-        if (termuxSession != null)
-            setCurrentSession(termuxSession.getTerminalSession());
+        if (mActivity.getSessionTabs() != null) mActivity.getSessionTabs().selectNext(forward ? 1 : -1);
     }
 
     public void switchToSession(int index) {
@@ -436,6 +423,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // There are no sessions to show, so finish the activity.
             mActivity.finishActivityIfNotFinishing();
         } else {
+            TerminalSession successor = mActivity.getSessionTabs().successor();
+            if (successor != null) {
+                setCurrentSession(successor);
+                return;
+            }
             if (index >= size) {
                 index = size - 1;
             }
