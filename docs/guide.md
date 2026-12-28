@@ -52,6 +52,8 @@ With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycl
 
 ## Backup and restore
 
+<img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="280" alt="Backup screen with the sizes of home and usr">
+
 On Android 8+, open **Settings → Backup & restore**. Choose `home`, `usr`, or both, and leave out folders in `home` that you do not need. Caches and `usr/tmp` are skipped by default. Save the unencrypted `.tar.zst` or `.tar.gz` file somewhere private outside DroidTerm.
 
 Restore only trusted archives for your CPU architecture. Restart DroidTerm afterward. Previous files stay in `$HOME/../previous-*`.
@@ -81,6 +83,8 @@ Fonts are kept in `~/.termux/fonts`, and the one in use is copied to `~/.termux/
 DroidTerm contacts GitHub only when you tap **Download**, **Update** or a font.
 
 ## Terminal background
+
+<img src="../fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="280" alt="Background image settings with a preview, darkness and blur">
 
 Open **Settings → Termux → Terminal View → Background image** and tap **Choose image**. The preview updates as you adjust **Darkness** (0–100%, default 60%) and **Blur** (0–30 dp, default 0).
 

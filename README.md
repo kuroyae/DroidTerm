@@ -1,56 +1,47 @@
-# DroidTerm
+<img src="docs/images/hero.png" alt="DroidTerm on three phones, showing the session overview, floating windows and the backup screen">
 
-A [Termux](https://github.com/termux/termux-app) fork for Android with session tabs, a scrollable overview, and floating terminal windows.
+DroidTerm is a [Termux](https://github.com/termux/termux-app) fork for people who keep more than one shell open on their phone. It runs the same packages, and [Termux:API](termux-api) is built in.
 
-[Download APK](https://github.com/kuroyae/DroidTerm/releases) · [User guide](docs/guide.md) · [Build from source](#build) · [License](LICENSE.md)
+**[Download the APK](https://github.com/kuroyae/DroidTerm/releases/latest)** &nbsp;·&nbsp; [User guide](docs/guide.md) &nbsp;·&nbsp; [Report a bug](https://github.com/kuroyae/DroidTerm/issues)
 
-## Sessions
+## Getting around
 
-Run a build in one tab and edit code in another. A dot on the build tab marks new output.
+| Do this | To |
+| :-- | :-- |
+| Swipe sideways with two fingers | Move to the next shell |
+| Swipe down with two fingers | Show the tabs, then zoom out to every session |
+| Double-tap a tab | Float it over your other apps |
+| Drag a window to the left or right edge | Fill that half of the screen |
+| Double-tap a window’s title bar | Turn it back into a tab |
+| Hold the up arrow in the tab bar | Open Settings |
 
-Swipe sideways with two fingers to move between shells. With the tab bar visible, swipe down with two fingers to see all your sessions side by side. Hold and drag a session to reorder it, or tap one to jump back in.
+A dot on a tab means there is new output. Sessions sit side by side on one strip, an idea borrowed from [niri](https://github.com/YaLTeR/niri).
 
-The layout takes inspiration from [niri](https://github.com/YaLTeR/niri).
+## Themes and backups
 
-## Floating windows
+There are more than 1,000 [color themes](docs/guide.md#color-themes) to download, and you can edit any of them. Install a [Nerd Font](docs/guide.md#fonts) from the same settings, or put [your wallpaper](docs/guide.md#terminal-background) behind the text.
 
-Double-tap a tab to keep a shell open over another app. You can read documentation in your browser and try commands without switching back and forth.
+On Android 8 and up, [backups](docs/guide.md#backup-and-restore) save your home directory and installed packages to a single file.
 
-Drag the title bar to the left or right edge to snap the window to half the screen. Minimize it to a bubble when you need the space. Double-tap the title bar to return the shell to its tab.
+## Install
 
-## Appearance
-
-Under **Settings → Termux → Terminal View**, you can browse [color themes](docs/guide.md#color-themes), install a [Nerd Font](docs/guide.md#fonts), or use your home screen wallpaper. Pick a [custom image](docs/guide.md#terminal-background) to adjust both blur and dimming.
-
-## Install or update
-
-This README describes `master`. Some features may be newer than the [published APKs](https://github.com/kuroyae/DroidTerm/releases). For most recent Android phones, choose `arm64-v8a`.
+Most phones need the [latest APK](https://github.com/kuroyae/DroidTerm/releases/latest) with `apt-android-7` and `arm64-v8a` in its name.
 
 > [!WARNING]
-> DroidTerm and Termux share the package name `com.termux`. You can only install one at a time, and an in-place update requires matching signing keys. **Back up your files before uninstalling.** Android deletes the app’s private storage when you uninstall it.
+> **Back up your files before you uninstall Termux.** Both apps are called `com.termux`, so you can only have one, and Android deletes its files when you uninstall it. You can install one over the other only if their signing keys match.
 
-On Android 8 and up, DroidTerm can [back up and restore](docs/guide.md#backup-and-restore) your home directory and installed packages.
-
-[Termux:API](termux-api) and its command-line tools are built in. On Android 7 and up, you can check your battery status from the shell.
-
-```sh
-termux-battery-status
-```
+APKs on the releases page are debug builds signed with Termux’s public test key. Anyone can sign an update with that key, so only install APKs from a source you trust.
 
 ## Build
 
-The ARM64 debug build has been tested with JDK 21, Gradle 8.14.3, Android SDK 36, and NDK 29.0.14206865.
-
-Set `ANDROID_HOME` to your Android SDK directory, then run the debug build from the repo root.
+You need JDK 21, Gradle 8.14.3, Android SDK 36 and NDK 29.0.14206865. Point `ANDROID_HOME` at the SDK, then run:
 
 ```sh
 gradle :app:assembleDebug
 ```
 
-The first build downloads the dependencies and Termux bootstrap archives. You’ll find the APKs in `app/build/outputs/apk/debug/`.
+The APKs end up in `app/build/outputs/apk/debug/`. The first build also downloads the Termux bootstrap archives. Use your own private key if you publish a build.
 
-Debug builds use the public test key in this repo. Sign releases with your own private key.
+## License
 
-## Credits and license
-
-DroidTerm is based on [Termux](https://github.com/termux/termux-app) and [Termux:API](https://github.com/termux/termux-api). See [LICENSE.md](LICENSE.md) for the GPL-3.0-only terms and exceptions.
+[GPL-3.0-only, with exceptions](LICENSE.md). DroidTerm is built on the work of the [Termux](https://github.com/termux/termux-app) and [Termux:API](https://github.com/termux/termux-api) contributors.

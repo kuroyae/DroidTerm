@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+.panel { height: 600px; }
+.shape { left: 437px; top: -80px; width: 760px; }
+.icon { position: absolute; left: 60px; top: 128px; width: 92px; height: 92px; border-radius: 26px; background: #000; }
+h1 { position: absolute; left: 56px; top: 244px; font-size: 74px; font-weight: 700; letter-spacing: -2.5px; line-height: 1; }
+.tagline { position: absolute; left: 60px; top: 336px; width: 380px; font-size: 27px; line-height: 1.3; }
+.facts { position: absolute; left: 60px; top: 434px; font-size: 19px; line-height: 1.5; color: #51417f; }
+.a { left: 466px; top: 76px; }
+.b { left: 704px; top: 34px; }
+.c { left: 942px; top: 76px; }
+</style>
+<div class="panel">
+  <svg class="shape" viewBox="-110 -110 220 220"><path id="cookie"/></svg>
+  <!-- The launcher icon, from app/src/main/res/drawable/ic_foreground.xml. -->
+  <svg class="icon" viewBox="18 18 72 72"><path fill="#fff" d="M34,38 h6 l12,16 l-12,16 h-6 l12,-16"/><path fill="#fff" d="M56,66 h18 v4 h-18"/></svg>
+  <h1>DroidTerm</h1>
+  <p class="tagline">Termux with session tabs and floating windows</p>
+  <p class="facts">Free and open source, GPL-3.0<br>Android 5 and up, no root needed</p>
+  <div class="phone a"><img src="../../fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"></div>
+  <div class="phone b"><img src="../../fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg"></div>
+  <div class="phone c"><img src="../../fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"></div>
+</div>
+<script>
+// A twelve-sided "cookie" like the Material shapes.
+let d = "";
+for (let i = 0; i <= 720; i++) {
+  const t = i * Math.PI / 360, r = 98 + 6 * Math.cos(12 * t);
+  d += (i ? "L" : "M") + (r * Math.cos(t)).toFixed(2) + " " + (r * Math.sin(t)).toFixed(2);
+}
+document.getElementById("cookie").setAttribute("d", d + "Z");
+</script>

@@ -1,0 +1,9 @@
+/* Pages for the README images. See render.sh. */
+@font-face { font-family: Roboto; src: local("Roboto"), url(/system/fonts/Roboto-Regular.ttf); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; }
+.panel { position: relative; width: 1200px; overflow: hidden; border-radius: 28px; background: #d3c4ff; color: #22104f; font-family: Roboto, sans-serif; }
+.shape { position: absolute; fill: #bba5fb; }
+.phone { position: absolute; width: 226px; padding: 7px; border-radius: 27px; background: #15131b; box-shadow: 0 0 0 1.5px #4b445c, 0 10px 24px #22104f47; }
+.phone img { display: block; width: 100%; border-radius: 20px; }
+.phone::after { content: ""; position: absolute; top: 15px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #000; }
