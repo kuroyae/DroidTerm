@@ -91,6 +91,9 @@ public final class SessionTabs {
             return true;
         });
         if (saved != null) open = saved.getBoolean("tabs.open", true);
+        // Reserve the height until the service connects. Otherwise the programs in the terminal are
+        // resized twice, once without the tabs and once with them.
+        if (open) bar.setVisibility(View.INVISIBLE);
         scroll.setSwipeListener(new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent start, MotionEvent end, float vx, float vy) {
                 if (start == null || Math.abs(vx) <= Math.abs(vy) ||
