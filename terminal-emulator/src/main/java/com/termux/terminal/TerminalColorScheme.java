@@ -13,24 +13,24 @@ public final class TerminalColorScheme {
 
     /** http://upload.wikimedia.org/wikipedia/en/1/15/Xterm_256color_chart.svg, but with blue color brighter. */
     private static final int[] DEFAULT_COLORSCHEME = {
-        // 16 original colors. First 8 are dim.
-        0xff000000, // black
-        0xffcd0000, // dim red
-        0xff00cd00, // dim green
-        0xffcdcd00, // dim yellow
-        0xff6495ed, // dim blue
-        0xffcd00cd, // dim magenta
-        0xff00cdcd, // dim cyan
-        0xffe5e5e5, // dim white
+        // 16 base colors, softened to suit the dark blue default background. First 8 are normal.
+        0xff1c1f2a, // black
+        0xfff07a82, // red
+        0xff8fcb8b, // green
+        0xffe6c17a, // yellow
+        0xff7aa7f0, // blue
+        0xffc79bea, // magenta
+        0xff74c7cf, // cyan
+        0xffc3c8d6, // white
         // Second 8 are bright:
-        0xff7f7f7f, // medium grey
-        0xffff0000, // bright red
-        0xff00ff00, // bright green
-        0xffffff00, // bright yellow
-        0xff5c5cff, // light blue
-        0xffff00ff, // bright magenta
-        0xff00ffff, // bright cyan
-        0xffffffff, // bright white
+        0xff6b7389, // grey
+        0xffff969d, // bright red
+        0xffa9dfa4, // bright green
+        0xfff5d595, // bright yellow
+        0xff9abefa, // bright blue
+        0xffd9b5f7, // bright magenta
+        0xff95dde3, // bright cyan
+        0xfff1f3f9, // bright white
 
         // 216 color cube, six shades of each color:
         0xff000000, 0xff00005f, 0xff000087, 0xff0000af, 0xff0000d7, 0xff0000ff, 0xff005f00, 0xff005f5f, 0xff005f87, 0xff005faf, 0xff005fd7, 0xff005fff,
@@ -57,7 +57,7 @@ public final class TerminalColorScheme {
         0xff808080, 0xff8a8a8a, 0xff949494, 0xff9e9e9e, 0xffa8a8a8, 0xffb2b2b2, 0xffbcbcbc, 0xffc6c6c6, 0xffd0d0d0, 0xffdadada, 0xffe4e4e4, 0xffeeeeee,
 
         // COLOR_INDEX_DEFAULT_FOREGROUND, COLOR_INDEX_DEFAULT_BACKGROUND and COLOR_INDEX_DEFAULT_CURSOR:
-        0xffffffff, 0xff000000, 0xffffffff};
+        0xffd5d9e5, 0xff11131a, 0xfff2b872};
 
     public final int[] mDefaultColors = new int[TextStyle.NUM_INDEXED_COLORS];
 
@@ -71,7 +71,7 @@ public final class TerminalColorScheme {
 
     public void updateWith(Properties props) {
         reset();
-        boolean cursorPropExists = false;
+        boolean cursorPropExists = false, backgroundPropExists = false;
         for (Map.Entry<Object, Object> entries : props.entrySet()) {
             String key = (String) entries.getKey();
             String value = (String) entries.getValue();
@@ -81,6 +81,7 @@ public final class TerminalColorScheme {
                 colorIndex = TextStyle.COLOR_INDEX_FOREGROUND;
             } else if (key.equals("background")) {
                 colorIndex = TextStyle.COLOR_INDEX_BACKGROUND;
+                backgroundPropExists = true;
             } else if (key.equals("cursor")) {
                 colorIndex = TextStyle.COLOR_INDEX_CURSOR;
                 cursorPropExists = true;
@@ -101,7 +102,8 @@ public final class TerminalColorScheme {
             mDefaultColors[colorIndex] = colorValue;
         }
 
-        if (!cursorPropExists)
+        // The default cursor already suits the default background.
+        if (backgroundPropExists && !cursorPropExists)
             setCursorColorForBackground();
     }
 
