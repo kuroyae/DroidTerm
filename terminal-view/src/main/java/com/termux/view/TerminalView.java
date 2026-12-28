@@ -320,6 +320,17 @@ public final class TerminalView extends View {
         return true;
     }
 
+    /** Let go of the session, so that another view can show it in a different size. */
+    public void detachSession() {
+        if (mTermSession == null) return;
+        stopTextSelectionMode();
+        setTerminalCursorBlinkerState(false, true);
+        if (mEmulator != null && hasWindowFocus()) mEmulator.reportFocusChange(false);
+        mTermSession = null;
+        mEmulator = null;
+        invalidate();
+    }
+
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         // Ensure that inputType is only set if TerminalView is selected view with the keyboard and

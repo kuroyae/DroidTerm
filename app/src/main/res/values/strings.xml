@@ -249,4 +249,15 @@
     <string name="action_toggle_toolbar">Toggle terminal toolbar</string>
     <string name="action_toggle_tabs">Toggle session tabs</string>
     <string name="action_toggle_overview">Session overview</string>
+    <string name="window_open">Open in floating window</string>
+    <string name="window_permission">Allow DroidTerm to display over other apps, then try again.</string>
+    <string name="window_error">The floating window could not be opened.</string>
+    <string name="window_new">New window</string>
+    <string name="window_to_tab">Move to a tab</string>
+    <string name="window_copy">Copy</string>
+    <string name="window_paste">Paste</string>
+    <string name="window_menu">Window menu</string>
+    <string name="window_minimize">Minimize</string>
+    <string name="window_maximize">Maximize or restore</string>
+    <string name="window_restore">Restore %1$s</string>
 </resources>

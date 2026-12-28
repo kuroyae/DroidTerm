@@ -34,6 +34,18 @@ The arrow keys move between sessions and Enter opens the one in the middle. Back
 
 Turning off system animations on Android 8 and later makes sessions switch instantly.
 
+### Floating windows
+
+Hold a tab and pick **Open in floating window** to move its session into a window over your other apps, with a title bar like on a desktop. The terminal menu has the same entry. Android first asks for permission to display over other apps. The windows stay open when you leave DroidTerm.
+
+- Drag the title bar to move the window and any edge or corner to resize it.
+- Double-tap the title bar to maximize. Dragging it to the top of the screen does the same, and to the left or right fills that half.
+- Minimize turns the window into a bubble that you can drag anywhere. Tap it to get the window back.
+- The menu opens more windows or moves the session back to a tab.
+- Pinch to change the font size. Hold text to select it, then use the buttons in the title bar.
+
+The highlighted window gets the keys. Tap outside it or press Back to return to the app below.
+
 ### Menu and keyboard shortcuts
 
 You can also toggle the tabs, keyboard, and extra keys from the terminal menu. If you have a `DRAWER` key in your extra keys layout, it now toggles the tabs.

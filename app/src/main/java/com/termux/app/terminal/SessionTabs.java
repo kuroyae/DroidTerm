@@ -191,7 +191,7 @@ public final class SessionTabs {
         String handle = current == null ? null : current.mHandle;
         ArrayList<String> ids = new ArrayList<>();
         sessions.clear();
-        for (TermuxSession wrapper : service.getTermuxSessions()) {
+        for (TermuxSession wrapper : service.getTabSessions()) {
             TerminalSession s = wrapper.getTerminalSession();
             ids.add(s.mHandle);
             sessions.put(s.mHandle, s);
@@ -389,6 +389,10 @@ public final class SessionTabs {
             });
         if (session.isRunning()) popup.getMenu().add(R.string.tab_duplicate).setOnMenuItemClickListener(item -> {
             if (sessions.containsKey(id)) client.addNewSession(false, null, session);
+            return true;
+        });
+        popup.getMenu().add(R.string.window_open).setOnMenuItemClickListener(item -> {
+            if (sessions.containsKey(id)) client.openInWindow(session);
             return true;
         });
         popup.getMenu().add(R.string.tab_close).setOnMenuItemClickListener(item -> {

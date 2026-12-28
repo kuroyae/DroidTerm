@@ -191,6 +191,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_TOOLBAR_ID = 13;
     private static final int CONTEXT_MENU_TABS_ID = 14;
     private static final int CONTEXT_MENU_OVERVIEW_ID = 15;
+    private static final int CONTEXT_MENU_WINDOW_ID = 16;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -406,7 +407,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final Intent intent = getIntent();
         setIntent(null);
 
-        if (mTermuxService.isTermuxSessionsEmpty()) {
+        if (mTermuxService.getTabSessions().isEmpty()) {
             if (mIsVisible) {
                 TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
                     if (mTermuxService == null) return; // Activity might have been destroyed.
@@ -623,6 +624,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_TOOLBAR_ID, Menu.NONE, R.string.action_toggle_toolbar);
         menu.add(Menu.NONE, CONTEXT_MENU_TABS_ID, Menu.NONE, R.string.action_toggle_tabs);
         menu.add(Menu.NONE, CONTEXT_MENU_OVERVIEW_ID, Menu.NONE, R.string.action_toggle_overview);
+        menu.add(Menu.NONE, CONTEXT_MENU_WINDOW_ID, Menu.NONE, R.string.window_open);
         menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
         menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
@@ -674,6 +676,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             case CONTEXT_MENU_OVERVIEW_ID:
                 toggleOverview();
+                return true;
+            case CONTEXT_MENU_WINDOW_ID:
+                mTermuxTerminalSessionActivityClient.openInWindow(session);
                 return true;
             case CONTEXT_MENU_STYLING_ID:
                 showStylingDialog();

@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
@@ -35,6 +36,7 @@ import com.termux.terminal.TextStyle;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Properties;
 
 /** The {@link TerminalSessionClient} implementation that may require an {@link Activity} for its interface methods. */
@@ -42,7 +44,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     private final TermuxActivity mActivity;
 
-    private static final int MAX_SESSIONS = 8;
+    static final int MAX_SESSIONS = 8;
 
     private SoundPool mBellSoundPool;
 
@@ -294,9 +296,37 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void setCurrentSession(TerminalSession session) {
         if (session == null) return;
 
+        TermuxService service = mActivity.getTermuxService();
+        if (service != null && service.getFloatingWindows().contains(session)) {
+            service.getFloatingWindows().show(session);
+            return;
+        }
+
         mActivity.getTerminalView().attachSession(session);
 
         updateBackgroundColor();
+    }
+
+    /** Move the session from its tab to a window over other apps. */
+    public void openInWindow(TerminalSession session) {
+        TermuxService service = mActivity.getTermuxService();
+        if (service == null || session == null) return;
+        if (!PermissionUtils.checkDisplayOverOtherAppsPermission(mActivity)) {
+            mActivity.showToast(mActivity.getString(R.string.window_permission), true);
+            PermissionUtils.requestDisplayOverOtherAppsPermission(mActivity);
+            return;
+        }
+
+        boolean current = session == mActivity.getCurrentSession();
+        if (current) mActivity.getTerminalView().detachSession();
+        if (!service.getFloatingWindows().open(session)) {
+            if (current) setCurrentSession(session);
+        } else if (current) {
+            // Closes the activity after the last tab.
+            selectAfterRemoval(service, session, service.getIndexOfSession(session));
+        } else {
+            refreshSessionTabs();
+        }
     }
 
     /** Follow the order on screen, going around the ends. */
@@ -382,11 +412,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             TermuxService service = mActivity.getTermuxService();
             if (service == null) return null;
 
-            TermuxSession termuxSession = service.getLastTermuxSession();
-            if (termuxSession != null)
-                return termuxSession.getTerminalSession();
-            else
-                return null;
+            List<TermuxSession> tabs = service.getTabSessions();
+            return tabs.isEmpty() ? null : tabs.get(tabs.size() - 1).getTerminalSession();
         }
     }
 
@@ -401,7 +428,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return null;
 
-        return service.getTerminalSessionForHandle(sessionHandle);
+        TerminalSession session = service.getTerminalSessionForHandle(sessionHandle);
+        return service.getFloatingWindows().contains(session) ? null : session;
     }
 
     void closeTab(TerminalSession session) {
@@ -425,7 +453,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         }
 
-        int size = service.getTermuxSessionsSize();
+        List<TermuxSession> tabs = service.getTabSessions();
+        int size = tabs.size();
         if (size == 0) {
             // There are no sessions to show, so finish the activity.
             mActivity.finishActivityIfNotFinishing();
@@ -438,9 +467,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (index >= size) {
                 index = size - 1;
             }
-            TermuxSession termuxSession = service.getTermuxSession(index);
-            if (termuxSession != null)
-                setCurrentSession(termuxSession.getTerminalSession());
+            setCurrentSession(tabs.get(index).getTerminalSession());
         }
     }
 
@@ -492,14 +519,19 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     private void loadFont() {
-        File fontFile = TermuxConstants.TERMUX_FONT_FILE;
         mFontVersion = fontVersion();
+        mActivity.getTerminalView().setTypeface(readTypeface());
+    }
+
+    /** The font chosen by the user, or the default one if there is none or it is broken. */
+    static Typeface readTypeface() {
+        File fontFile = TermuxConstants.TERMUX_FONT_FILE;
         try {
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
-            mActivity.getTerminalView().setTypeface(newTypeface);
+            if (fontFile.exists() && fontFile.length() > 0) return Typeface.createFromFile(fontFile);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to load the font", e);
         }
+        return Typeface.MONOSPACE;
     }
 
     private static long fontVersion() {

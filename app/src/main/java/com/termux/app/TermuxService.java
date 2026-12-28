@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.terminal.FloatingWindows;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalSessionServiceClient;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
@@ -87,6 +88,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * that does not hold activity references and only a service reference.
      */
     private final TermuxTerminalSessionServiceClient mTermuxTerminalSessionServiceClient = new TermuxTerminalSessionServiceClient(this);
+
+    private final FloatingWindows mFloatingWindows = new FloatingWindows(this);
 
     /**
      * Termux app shared properties manager, loaded from termux.properties
@@ -168,6 +171,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public void onDestroy() {
         Logger.logVerbose(LOG_TAG, "onDestroy");
+
+        mFloatingWindows.closeAll();
 
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
@@ -662,6 +667,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand);
 
             mShellManager.mTermuxSessions.remove(termuxSession);
+            mFloatingWindows.onSessionRemoved(termuxSession.getTerminalSession());
 
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.refreshSessionTabs();
@@ -772,8 +778,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     public synchronized void setTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
         mTermuxTerminalSessionActivityClient = termuxTerminalSessionActivityClient;
 
-        for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++)
-            mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+        for (TermuxSession session : getTabSessions())
+            session.getTerminalSession().updateTerminalSessionClient(mTermuxTerminalSessionActivityClient);
     }
 
     /** This should be called when {@link TermuxActivity} has been destroyed and in {@link #onUnbind(Intent)}
@@ -786,8 +792,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     public synchronized void unsetTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient client) {
         if (mTermuxTerminalSessionActivityClient != client) return;
 
-        for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++)
-            mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(mTermuxTerminalSessionServiceClient);
+        for (TermuxSession session : getTabSessions())
+            session.getTerminalSession().updateTerminalSessionClient(mTermuxTerminalSessionServiceClient);
 
         mTermuxTerminalSessionActivityClient = null;
     }
@@ -885,6 +891,30 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(this);
         if (preferences == null) return;
         preferences.setCurrentSession(terminalSession.mHandle);
+    }
+
+    public FloatingWindows getFloatingWindows() {
+        return mFloatingWindows;
+    }
+
+    /** The sessions that are not in a floating window. */
+    public synchronized List<TermuxSession> getTabSessions() {
+        List<TermuxSession> sessions = new ArrayList<>();
+        for (TermuxSession session : mShellManager.mTermuxSessions) {
+            if (!mFloatingWindows.contains(session.getTerminalSession())) sessions.add(session);
+        }
+        return sessions;
+    }
+
+    /** Open the app with a session whose floating window has closed. */
+    public void showSessionInTab(TerminalSession session) {
+        session.updateTerminalSessionClient(getTermuxTerminalSessionClient());
+        handleSessionAction(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY, session);
+    }
+
+    public void refreshSessionTabs() {
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.refreshSessionTabs();
     }
 
     public synchronized boolean isTermuxSessionsEmpty() {
