@@ -1,9 +1,7 @@
 package com.termux.shared.shell.command.runner.app;
 
 import android.content.Context;
-import android.system.ErrnoException;
-import android.system.Os;
-import android.system.OsConstants;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -246,7 +244,7 @@ public final class AppShell {
     }
 
     /**
-     * Kill this {@link AppShell} by sending a {@link OsConstants#SIGILL} to its {@link #mProcess}
+     * Stop this {@link AppShell} process
      * if its still executing.
      *
      * @param context The {@link Context} for operations.
@@ -269,21 +267,19 @@ public final class AppShell {
             }
         }
 
-        if (mExecutionCommand.isExecuting()) {
-            kill();
-        }
+        // setStateFailed above has already cleared EXECUTING.
+        kill();
     }
 
     /**
-     * Kill this {@link AppShell} by sending a {@link OsConstants#SIGILL} to its {@link #mProcess}.
+     * Stop this {@link AppShell} process.
      */
     public void kill() {
-        int pid = ShellUtils.getPid(mProcess);
-        try {
-            // Send SIGKILL to process
-            Os.kill(pid, OsConstants.SIGKILL);
-        } catch (ErrnoException e) {
-            Logger.logWarn(LOG_TAG, "Failed to send SIGKILL to \"" + mExecutionCommand.getCommandIdAndLabelLogString() + "\" AppShell with pid " + pid + ": " + e.getMessage());
+        // Keep the Process handle. PID lookup by reflection can return -1.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            mProcess.destroyForcibly();
+        } else {
+            mProcess.destroy();
         }
     }
 

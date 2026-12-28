@@ -228,7 +228,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     /** Process action to stop service. */
     private void actionStopService() {
+        if (mWantsToStop) return;
         mWantsToStop = true;
+        ExitCleanup.start(this, null);
         killAllTermuxExecutionCommands();
         requestStopService();
     }
@@ -240,12 +242,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * will only be done if user manually exited termux or if the session was started by a plugin
      * which **expects** the result back via a pending intent.
      *
-     * For TermuxTasks, only tasks that were started by a plugin which **expects** the result
-     * back via a pending intent will be killed, whether user manually exited Termux or if
-     * onDestroy() was directly called because of unintended shutdown. The processing of results
-     * will always be done for the tasks that are killed. The remaining processes will keep on
-     * running until the termux app process is killed by android, like by OOM, so we let them run
-     * as long as they can.
+     * Explicit exit stops all tasks. On unexpected shutdown only stop tasks with a pending
+     * plugin result so the caller can be notified.
      *
      * Some plugin execution commands may not have been processed and added to mTermuxSessions and
      * mTermuxTasks lists before the service is killed, so we maintain a separate
@@ -290,7 +288,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         for (int i = 0; i < termuxTasks.size(); i++) {
             ExecutionCommand executionCommand = termuxTasks.get(i).getExecutionCommand();
-            if (executionCommand.isPluginExecutionCommandWithPendingResult())
+            if (mWantsToStop || executionCommand.isPluginExecutionCommandWithPendingResult())
                 termuxTasks.get(i).killIfExecuting(this, true);
             else
                 mShellManager.mTermuxTasks.remove(termuxTasks.get(i));
@@ -636,6 +634,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         int index = getIndexOfSession(session);
         if (index < 0 || session.getPid() == 0) return -1;
         if (!session.isRunning()) return removeTermuxSession(session);
+
+        // Snapshot the shell PID before the PTY exit callback clears it.
+        ExitCleanup.start(this, session);
 
         // Processing the result invokes onTermuxSessionExited synchronously, including
         // plugin result delivery and notifying the tabs of the removal.

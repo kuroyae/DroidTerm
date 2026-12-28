@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -87,7 +88,9 @@ public final class TerminalSession extends TerminalOutput {
         this.mShellPath = shellPath;
         this.mCwd = cwd;
         this.mArgs = args;
-        this.mEnv = env;
+        // A detached job can leave the PTY session but retain its originating tab.
+        mEnv = env == null ? new String[1] : Arrays.copyOf(env, env.length + 1);
+        mEnv[mEnv.length - 1] = "DROIDTERM_TAB_ID=" + mHandle;
         this.mTranscriptRows = transcriptRows;
         this.mClient = client;
     }
