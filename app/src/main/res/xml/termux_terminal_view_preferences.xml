@@ -15,6 +15,12 @@
             app:summaryOn="@string/termux_terminal_view_terminal_margin_adjustment_on"
             app:title="@string/termux_terminal_view_terminal_margin_adjustment_title" />
 
+        <SwitchPreferenceCompat
+            app:key="restore_output"
+            app:summaryOff="@string/restore_output_off"
+            app:summaryOn="@string/restore_output_on"
+            app:title="@string/restore_output_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

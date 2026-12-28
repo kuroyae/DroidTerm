@@ -175,8 +175,6 @@ public final class SessionTabs {
 
     public void output(TerminalSession session) {
         pages.output(session);
-        // The shell may have changed its directory.
-        if (activity.getTermuxService() != null) activity.getTermuxService().saveSessionsSoon();
         if (session != activity.getCurrentSession() && state.unread.add(session.mHandle)) {
             View tab = tabs.get(session.mHandle);
             if (open && tab != null && activity.getTermuxService() != null) bind(tab, session);

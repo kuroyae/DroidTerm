@@ -51,7 +51,9 @@ import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A service holding a list of {@link TermuxSession} in {@link TermuxShellManager#mTermuxSessions} and background {@link AppShell}
@@ -110,6 +112,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private boolean mCanSaveSessions;
     private boolean mSaveSessionsPending;
     private final Runnable mSaveSessions = this::saveSessions;
+    /** Sessions with output that is not saved yet. */
+    private final Set<TerminalSession> mUnsavedScreens = new HashSet<>();
+    private final Runnable mSaveScreens = this::saveScreens;
 
     private static final String LOG_TAG = "TermuxService";
 
@@ -177,6 +182,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         mCanSaveSessions = false;
         mHandler.removeCallbacks(mSaveSessions);
+        mHandler.removeCallbacks(mSaveScreens);
 
         TermuxShellUtils.clearTermuxTMPDIR(true);
 
@@ -663,6 +669,24 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mHandler.removeCallbacks(mSaveSessions);
         mSaveSessionsPending = false;
         if (mCanSaveSessions) SavedSessions.save(this);
+    }
+
+    /** Also called while the activity is hidden or gone, which is when Android kills the app. */
+    public void onSessionOutput(TerminalSession session) {
+        if (!mCanSaveSessions) return;
+        // The shell may have changed its directory.
+        saveSessionsSoon();
+        // Programs can print all the time, so do not write the screen as often.
+        if (mUnsavedScreens.isEmpty()) mHandler.postDelayed(mSaveScreens, 10000);
+        mUnsavedScreens.add(session);
+    }
+
+    void saveScreens() {
+        mHandler.removeCallbacks(mSaveScreens);
+        if (mCanSaveSessions) {
+            for (TerminalSession session : mUnsavedScreens) SavedSessions.saveScreen(this, session);
+        }
+        mUnsavedScreens.clear();
     }
 
     /** Save within a few seconds, however often this gets called. */

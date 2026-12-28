@@ -42,7 +42,9 @@ With hardware keyboard shortcuts enabled, **Ctrl+Alt+N** and **Ctrl+Alt+P** cycl
 
 ## Restored sessions
 
-If Android kills DroidTerm or you install an update, the next launch opens your tabs again with their names, directories, order, and pins. Each one gets a fresh shell. Running programs and earlier output are gone, and DroidTerm never saves what was on screen.
+If Android kills DroidTerm or you install an update, the next launch opens your tabs again with their names, directories, order, and pins. Each one gets a fresh shell below its earlier output, with colors and up to 1,000 rows of scrollback. Programs that were running have stopped, and images are left out.
+
+The output is stored unencrypted in the app’s private storage, outside the folders that backups include. It can contain passwords or tokens that were on screen. Turn off **Settings → Termux → Terminal View → Restore terminal output** to delete it and keep only the tabs. Closing a tab deletes its output too.
 
 Tapping **Exit** in the notification or closing every tab starts you over with a single shell. Commands started by other apps are not run again.
 

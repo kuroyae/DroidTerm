@@ -327,7 +327,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mIsVisible = false;
 
-        if (mTermuxService != null) mTermuxService.saveSessions();
+        if (mTermuxService != null) {
+            mTermuxService.saveSessions();
+            mTermuxService.saveScreens();
+        }
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStop();
