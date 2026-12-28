@@ -156,6 +156,21 @@ public class TerminalBackgroundTest {
         }
     }
 
+    @Test @Config(sdk = 33)
+    public void floatingWindowFitsTheImageAndKeepsItWhenRaised() throws Exception {
+        TerminalBackgroundView window = new TerminalBackgroundView(context, null);
+        window.useInWindow(() -> {});
+        window.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        assertEquals(200, window.getMeasuredHeight());
+        window.onAttachedToWindow();
+        importImage(50, 80);
+        flushUpdates();
+        assertNotNull(window.getDrawable());
+        window.onDetachedFromWindow();
+        assertNotNull(window.getDrawable());
+    }
+
     @Test public void deviceWallpaperHidesTheImageUntilAnotherIsChosen() throws Exception {
         TerminalBackgroundView view = new TerminalBackgroundView(context, null);
         view.onAttachedToWindow();

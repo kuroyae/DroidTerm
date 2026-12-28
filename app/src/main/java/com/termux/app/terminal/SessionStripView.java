@@ -580,7 +580,7 @@ public final class SessionStripView extends FrameLayout {
         } else if (ended == Drag.LIFT) {
             card.lift.velocity = vy / (getHeight() * scale());
             boolean close = up && StripMotion.closes(card.lift.value, card.lift.velocity);
-            // The card comes back unless it closes at once, as a running shell asks first.
+            // The card comes back unless the session really closes.
             settle();
             if (close) listener.close(card.session);
         } else if (ended == Drag.MOVE) {

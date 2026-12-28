@@ -201,7 +201,7 @@ public class SessionStripViewTest {
         pause(20);
         touch(MotionEvent.ACTION_UP, 200, y - 30 - strip.getHeight() * 0.3f);
         assertSame(a, closed);
-        // A running shell asks first, so the card has to come back.
+        // The session may stay open, so the card has to come back.
         settle();
         assertTrue(strip.isOverview());
         assertEquals(0, strip.getChildAt(0).getTranslationY(), 0.01f);

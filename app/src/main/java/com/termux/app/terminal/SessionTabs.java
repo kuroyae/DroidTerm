@@ -370,18 +370,7 @@ public final class SessionTabs {
     }
 
     private void close(TerminalSession session) {
-        if (!sessions.containsKey(session.mHandle)) return;
-        if (!session.isRunning()) {
-            client.closeTab(session);
-            return;
-        }
-        new android.app.AlertDialog.Builder(activity)
-            .setTitle(name(session))
-            .setMessage(R.string.title_confirm_kill_process)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.tab_close, (dialog, which) -> {
-                if (sessions.containsKey(session.mHandle)) client.closeTab(session);
-            }).show();
+        if (sessions.containsKey(session.mHandle)) client.closeTab(session);
     }
 
     private boolean showMenu(View anchor, TerminalSession session) {

@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -100,6 +99,7 @@ public final class FloatingWindow extends FrameLayout {
     private TerminalSession session;
     private View frame, title, actions, selection;
     private ImageView bubble, prompt;
+    private TerminalBackgroundView wallpaper;
     private TextView label;
     private TerminalView terminal;
     private ViewPager toolbar;
@@ -128,6 +128,8 @@ public final class FloatingWindow extends FrameLayout {
         super.onFinishInflate();
         frame = findViewById(R.id.floating_frame);
         title = findViewById(R.id.floating_title);
+        wallpaper = findViewById(R.id.floating_wallpaper);
+        wallpaper.useInWindow(this::updateStyle);
         prompt = findViewById(R.id.floating_prompt);
         label = findViewById(R.id.floating_label);
         actions = findViewById(R.id.floating_actions);
@@ -144,7 +146,7 @@ public final class FloatingWindow extends FrameLayout {
         findViewById(R.id.floating_menu).setOnClickListener(v -> showMenu());
         findViewById(R.id.floating_minimize).setOnClickListener(v -> setMinimized(true));
         findViewById(R.id.floating_new).setOnClickListener(v -> windows.openNew(session));
-        findViewById(R.id.floating_close).setOnClickListener(v -> askToClose());
+        findViewById(R.id.floating_close).setOnClickListener(v -> windows.service.closeSessionTab(session));
         findViewById(R.id.floating_copy).setOnClickListener(v -> {
             String text = terminal.getSelectedText();
             terminal.stopTextSelectionMode();
@@ -907,8 +909,10 @@ public final class FloatingWindow extends FrameLayout {
             ((ImageButton) findViewById(id)).setColorFilter(text);
         ((TextView) findViewById(R.id.floating_copy)).setTextColor(accent);
         ((TextView) findViewById(R.id.floating_paste)).setTextColor(accent);
-        // The labels are always light.
-        toolbar.setBackgroundColor(dark ? 0 : 0xff2a2d3a);
+        // Keep the labels readable over a bright image. Those of the keys are always light.
+        boolean image = wallpaper.getDrawable() != null;
+        title.setBackgroundColor(image ? ColorUtils.setAlphaComponent(background, 130) : 0);
+        toolbar.setBackgroundColor(image ? 0x73000000 : dark ? 0 : 0xff2a2d3a);
 
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
@@ -1002,22 +1006,6 @@ public final class FloatingWindow extends FrameLayout {
     private void paste() {
         String text = ShareUtils.getTextStringFromClipboardIfSet(getContext(), true);
         if (text != null && session.isRunning() && session.getEmulator() != null) session.getEmulator().paste(text);
-    }
-
-    private void askToClose() {
-        TermuxService service = windows.service;
-        if (!session.isRunning()) {
-            service.closeSessionTab(session);
-            return;
-        }
-        AlertDialog dialog = new AlertDialog.Builder(getContext())
-            .setTitle(name())
-            .setMessage(R.string.title_confirm_kill_process)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.tab_close, (d, which) -> service.closeSessionTab(session))
-            .create();
-        dialog.getWindow().setType(FloatingWindows.windowType());
-        dialog.show();
     }
 
     private final class SessionClient extends TermuxTerminalSessionClientBase {

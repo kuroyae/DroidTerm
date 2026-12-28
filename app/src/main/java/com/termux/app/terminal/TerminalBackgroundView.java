@@ -27,6 +27,7 @@ public final class TerminalBackgroundView extends ImageView
     private final Runnable reload = this::load;
     private volatile int generation;
     private Runnable wallpaperChanged;
+    private boolean inWindow;
     private TerminalBackgroundView wallpaper;
     private final Matrix toolbarMatrix = new Matrix();
 
@@ -55,13 +56,24 @@ public final class TerminalBackgroundView extends ImageView
         setImageMatrix(toolbarMatrix);
     }
 
+    /** Follow the size of a floating window, which changes for every frame while it is resized. */
+    void useInWindow(Runnable onImageChanged) {
+        inWindow = true;
+        wallpaperChanged = onImageChanged;
+    }
+
+    /** Blurring while drawing is only cheap as long as the size stays the same. */
+    private boolean blursWhileDrawing() {
+        return Build.VERSION.SDK_INT >= 31 && !inWindow;
+    }
+
     void useAsWallpaper(Runnable onImageChanged) {
         wallpaperChanged = onImageChanged;
         requestLayout();
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        if (wallpaperChanged != null) {
+        if (wallpaperChanged != null && !inWindow) {
             // The IME resizes the parent, but not the window configuration. Keep CENTER_CROP
             // anchored at the full window height and let the parent clip the hidden bottom.
             int windowHeight = Math.round(getResources().getConfiguration().screenHeightDp
@@ -100,7 +112,8 @@ public final class TerminalBackgroundView extends ImageView
         prefs.unregisterOnSharedPreferenceChangeListener(this);
         removeCallbacks(reload);
         generation++;
-        setImageDrawable(null);
+        // A floating window is attached again to raise it, and should not flash.
+        if (!inWindow) setImageDrawable(null);
         super.onDetachedFromWindow();
     }
 
@@ -111,7 +124,7 @@ public final class TerminalBackgroundView extends ImageView
             if (wallpaper != null) dim = Math.max(dim, 45);
             setColorFilter(Color.argb(Math.round(dim * 2.55f), 0, 0, 0), PorterDuff.Mode.SRC_ATOP);
         }
-        if (Build.VERSION.SDK_INT >= 31 && (key == null || TerminalBackground.BLUR.equals(key))) {
+        if (Build.VERSION.SDK_INT >= 31 && blursWhileDrawing() && (key == null || TerminalBackground.BLUR.equals(key))) {
             float radius = radiusPixels();
             setRenderEffect(radius == 0 ? null :
                 RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
@@ -119,7 +132,7 @@ public final class TerminalBackgroundView extends ImageView
         if (source || TerminalBackground.REVISION.equals(key)) {
             removeCallbacks(reload);
             load();
-        } else if (Build.VERSION.SDK_INT < 31 && TerminalBackground.BLUR.equals(key)) {
+        } else if (!blursWhileDrawing() && TerminalBackground.BLUR.equals(key)) {
             removeCallbacks(reload);
             postDelayed(reload, 90);
         }
@@ -154,7 +167,7 @@ public final class TerminalBackgroundView extends ImageView
                     cachedRevision = revision;
                     cached = new WeakReference<>(image);
                 }
-                if (image != null && Build.VERSION.SDK_INT < 31 && radius > 0)
+                if (image != null && !blursWhileDrawing() && radius > 0)
                     image = legacyBlur(app, image, radius);
             } catch (RuntimeException | OutOfMemoryError error) {
                 image = null;

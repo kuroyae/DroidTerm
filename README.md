@@ -16,7 +16,7 @@ Each tab is a shell session. A bright dot marks new output in a background tab.
 
 - Tap **+** for a new shell next to the current one. Hold it to name the session or start a failsafe shell.
 - Hold a tab to pin it, rename it, or open another shell in the same directory.
-- Tap **×** to close a session. If the shell is still running, DroidTerm asks first.
+- Tap **×** to close a session. This also ends whatever is running in it.
 
 Swipe across the tab bar to switch sessions. Once the tabs overflow, swiping scrolls the bar so you can find the tab you want.
 
@@ -28,7 +28,7 @@ Inside the terminal, swipe sideways with two fingers to drag the sessions themse
 
 With the tabs showing, swipe down with two fingers again to zoom out and see your sessions side by side, still running. You can also press **Ctrl+Alt+O** or pick **Session overview** from the terminal menu.
 
-Drag with one finger to move along the strip and tap a session to open it. Swipe one up to close it. If the shell is still running, DroidTerm asks first. Hold one and drag to change the order, or let go without dragging to rename, pin, or close it.
+Drag with one finger to move along the strip and tap a session to open it. Swipe one up to close it. Hold one and drag to change the order, or let go without dragging to rename, pin, or close it.
 
 The arrow keys move between sessions and Enter opens the one in the middle. Back, a two-finger swipe up, or typing also leaves the overview.
 
@@ -45,6 +45,8 @@ Double-tap a tab to move its session into a window over your other apps, with a 
 - Tap **+** to open another window in the same directory.
 - Swipe the extra keys to the left for the text field. Unsent text moves along between window and tab.
 - Pinch to change the font size. Hold text to select it, then use the buttons in the title bar.
+
+Windows show your own wallpaper image too, but not the device wallpaper.
 
 The highlighted window gets the keys. Tap outside it or press Back to return to the app below.
 
