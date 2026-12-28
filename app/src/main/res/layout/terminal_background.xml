@@ -14,11 +14,26 @@
             android:text="@string/background_title"
             android:textAppearance="?android:attr/textAppearanceLarge" />
 
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/background_system"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/background_system"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/background_system_summary" />
+
         <FrameLayout
+            android:id="@+id/background_preview"
             android:layout_width="match_parent"
             android:layout_height="200dp"
             android:layout_marginVertical="16dp"
-            android:background="@android:color/black"
+            android:background="@color/terminal_background"
             android:importantForAccessibility="noHideDescendants">
 
             <com.termux.app.terminal.TerminalBackgroundView

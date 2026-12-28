@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
@@ -153,6 +154,50 @@ public class TerminalBackgroundTest {
             terminal.onDetachedFromWindow();
             preview.onDetachedFromWindow();
         }
+    }
+
+    @Test public void deviceWallpaperHidesTheImageUntilAnotherIsChosen() throws Exception {
+        TerminalBackgroundView view = new TerminalBackgroundView(context, null);
+        view.onAttachedToWindow();
+        try {
+            importImage(50, 80);
+            flushUpdates();
+            assertNotNull(view.getDrawable());
+            TerminalBackground.settings(context).edit().putBoolean(TerminalBackground.SYSTEM, true).apply();
+            flushUpdates();
+            assertNull(view.getDrawable());
+            assertTrue(TerminalBackground.image(context).isFile());
+            assertEquals(TerminalBackground.DEFAULT_SYSTEM_DIM, TerminalBackground.dim(context));
+            importImage(20, 40);
+            flushUpdates();
+            assertNotNull(view.getDrawable());
+            assertFalse(TerminalBackground.usesSystemWallpaper(context));
+            assertEquals(TerminalBackground.DEFAULT_DIM, TerminalBackground.dim(context));
+        } finally {
+            view.onDetachedFromWindow();
+        }
+    }
+
+    @Test public void onlyNewInstallsStartWithTheDeviceWallpaper() {
+        PackageInfo info = new PackageInfo();
+        info.packageName = context.getPackageName();
+        info.firstInstallTime = 1000;
+        info.lastUpdateTime = 2000;
+        shadowOf(context.getPackageManager()).installPackage(info);
+        TerminalBackground.chooseDefault(context);
+        assertFalse(TerminalBackground.usesSystemWallpaper(context));
+
+        TerminalBackground.settings(context).edit().clear().apply();
+        info.lastUpdateTime = 1000;
+        shadowOf(context.getPackageManager()).installPackage(info);
+        TerminalBackground.chooseDefault(context);
+        assertTrue(TerminalBackground.usesSystemWallpaper(context));
+
+        // A later update keeps the choice.
+        info.lastUpdateTime = 3000;
+        shadowOf(context.getPackageManager()).installPackage(info);
+        TerminalBackground.chooseDefault(context);
+        assertTrue(TerminalBackground.usesSystemWallpaper(context));
     }
 
     private void flushUpdates() throws Exception {

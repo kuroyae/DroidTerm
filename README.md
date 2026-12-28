@@ -56,6 +56,8 @@ The trail works with block, bar, and underline cursors. It disappears when you s
 
 Open **Settings → Termux → Terminal View → Background image** and tap **Choose image**. The preview updates as you adjust **Darkness** (0–100%, default 60%) and **Blur** (0–30 dp, default 0).
 
+**Use device wallpaper** shows your home screen wallpaper behind the terminal instead, including live wallpapers. It needs no permission, and is on by default for new installs. **Darkness** then sets how strongly the terminal’s background color covers it (default 70%). Blur only works with your own image. Choosing an image turns the device wallpaper off.
+
 The wallpaper stays put when the keyboard opens or the tab bar disappears. You’ll see it wherever the terminal uses its default background. Programs that paint their own backgrounds can cover it up.
 
 Even at zero blur, the extra keys row keeps 14 dp of blur behind the labels. It also stays at least 45% dimmed so you can read the keys over a bright photo. With no wallpaper, the row picks up the terminal’s background color.

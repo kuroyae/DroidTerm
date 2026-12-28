@@ -105,8 +105,9 @@ public final class TerminalBackgroundView extends ImageView
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences settings, String key) {
-        if (key == null || TerminalBackground.DIM.equals(key)) {
-            int dim = prefs.getInt(TerminalBackground.DIM, TerminalBackground.DEFAULT_DIM);
+        boolean source = key == null || TerminalBackground.SYSTEM.equals(key);
+        if (source || TerminalBackground.DIM.equals(key)) {
+            int dim = TerminalBackground.dim(getContext());
             if (wallpaper != null) dim = Math.max(dim, 45);
             setColorFilter(Color.argb(Math.round(dim * 2.55f), 0, 0, 0), PorterDuff.Mode.SRC_ATOP);
         }
@@ -115,7 +116,7 @@ public final class TerminalBackgroundView extends ImageView
             setRenderEffect(radius == 0 ? null :
                 RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
         }
-        if (key == null || TerminalBackground.REVISION.equals(key)) {
+        if (source || TerminalBackground.REVISION.equals(key)) {
             removeCallbacks(reload);
             load();
         } else if (Build.VERSION.SDK_INT < 31 && TerminalBackground.BLUR.equals(key)) {
@@ -138,6 +139,13 @@ public final class TerminalBackgroundView extends ImageView
             if (request != generation) return;
             Bitmap image;
             try {
+                if (prefs.getBoolean(TerminalBackground.SYSTEM, false)) {
+                    // The window shows the device wallpaper. Keep the image in case it is turned off.
+                    TerminalBackground.MAIN.post(() -> {
+                        if (request == generation) showImage(null);
+                    });
+                    return;
+                }
                 long revision = prefs.getLong(TerminalBackground.REVISION, 0);
                 image = cachedRevision == revision ? cached.get() : null;
                 if (image == null) {

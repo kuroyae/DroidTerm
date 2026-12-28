@@ -12,6 +12,7 @@ import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.text.TextUtils;
 
+import androidx.core.graphics.ColorUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -71,6 +72,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (mActivity.getTermuxService() != null) {
             setCurrentSession(getCurrentStoredSessionOrLast());
         }
+        // Also covers the time before the first session starts, and a new darkness from the settings.
+        updateBackgroundColor();
 
         // The current terminal session may have changed while being away, force
         // a refresh of the displayed terminal.
@@ -491,9 +494,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!mActivity.isVisible()) return;
         mActivity.refreshSessionTabs();
         TerminalSession session = mActivity.getCurrentSession();
-        if (session != null && session.getEmulator() != null) {
-            mActivity.getWindow().getDecorView().setBackgroundColor(session.getEmulator().mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
-        }
+        int[] colors = session != null && session.getEmulator() != null ?
+            session.getEmulator().mColors.mCurrentColors : TerminalColors.COLOR_SCHEME.mDefaultColors;
+        int background = colors[TextStyle.COLOR_INDEX_BACKGROUND];
+        // Tint the device wallpaper with the terminal's own background.
+        if (mActivity.isShowingSystemWallpaper())
+            background = ColorUtils.setAlphaComponent(background, Math.round(TerminalBackground.dim(mActivity) * 2.55f));
+        mActivity.getWindow().getDecorView().setBackgroundColor(background);
     }
 
 }
