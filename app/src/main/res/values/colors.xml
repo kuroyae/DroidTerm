@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Same as the default background in TerminalColorScheme, so that the app does not flash on start. -->
+    <color name="terminal_background">#11131A</color>
     <color name="toolbar_pressed">#55FFFFFF</color>
 </resources>
