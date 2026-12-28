@@ -60,13 +60,8 @@ final class TerminalActions extends BottomSheetDialog {
     }
 
     private MaterialButton button(int icon) {
-        MaterialButton row = new MaterialButton(getContext(), null,
-            com.google.android.material.R.attr.materialButtonTextButtonStyle);
+        MaterialButton row = (MaterialButton) getLayoutInflater().inflate(R.layout.terminal_action, content, false);
         row.setIconResource(icon);
-        row.setIconSize(dp(22));
-        row.setIconPadding(dp(16));
-        row.setTextSize(16);
-        row.setTextColor(MaterialColors.getColor(content, com.google.android.material.R.attr.colorOnSurface));
         return row;
     }
 
